@@ -6,7 +6,12 @@ import {
   type FormEvent,
   type ReactNode,
 } from "react";
-import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
+import {
+  Link,
+  useLocation,
+  useNavigate,
+  useSearchParams,
+} from "react-router-dom";
 import {
   ArrowRight,
   Bell,
@@ -53,7 +58,11 @@ type OrderStatus =
   | "Ready for pickup"
   | "Out for delivery"
   | "Completed";
-type PayStatus = "Awaiting payment" | "Paid" | "Payment failed" | "Needs review";
+type PayStatus =
+  | "Awaiting payment"
+  | "Paid"
+  | "Payment failed"
+  | "Needs review";
 type Order = {
   id: string;
   reference?: string;
@@ -173,9 +182,15 @@ type AdminData = {
   staff: StaffMember[];
 };
 
-const KEY = "flowers-lara-admin-preview-v1";
 const ANNOUNCEMENT_LIMIT = 80;
-const PRODUCT_OCCASIONS = ["Birthday", "Love", "I’m sorry", "Congratulations", "Thank you", "Just because"] as const;
+const PRODUCT_OCCASIONS = [
+  "Birthday",
+  "Love",
+  "I’m sorry",
+  "Congratulations",
+  "Thank you",
+  "Just because",
+] as const;
 const flowerImage =
   "https://images.unsplash.com/photo-1490750967868-88aa4486c946?auto=format&fit=crop&w=900&q=80";
 const seed: AdminData = {
@@ -415,9 +430,21 @@ const seed: AdminData = {
   reviews: [],
   zones: [],
   announcements: [
-    { id: "announcement-1", message: "Same-day delivery in Lagos & Abuja", active: true },
-    { id: "announcement-2", message: "Add a handwritten card message", active: true },
-    { id: "announcement-3", message: "Choose delivery or pickup at checkout", active: true },
+    {
+      id: "announcement-1",
+      message: "Same-day delivery in Lagos & Abuja",
+      active: true,
+    },
+    {
+      id: "announcement-2",
+      message: "Add a handwritten card message",
+      active: true,
+    },
+    {
+      id: "announcement-3",
+      message: "Choose delivery or pickup at checkout",
+      active: true,
+    },
   ],
   promotions: [],
   categories: ["Hand-tied", "Garden roses", "Seasonal mix", "Orchids"],
@@ -463,7 +490,31 @@ const seed: AdminData = {
 };
 
 function readData(): AdminData {
-  return { ...seed, orders: [], products: [], requests: [], enquiries: [], reviews: [], zones: [], announcements: [], promotions: [], categories: [], categoryRecords: [], addons: [], settings: { ...seed.settings, phone: "", email: "", address: "", hours: "09:00–19:00", faqs: "", policies: "", customStartingPrice: null }, staff: [] };
+  return {
+    ...seed,
+    orders: [],
+    products: [],
+    requests: [],
+    enquiries: [],
+    reviews: [],
+    zones: [],
+    announcements: [],
+    promotions: [],
+    categories: [],
+    categoryRecords: [],
+    addons: [],
+    settings: {
+      ...seed.settings,
+      phone: "",
+      email: "",
+      address: "",
+      hours: "09:00–19:00",
+      faqs: "",
+      policies: "",
+      customStartingPrice: null,
+    },
+    staff: [],
+  };
 }
 const money = (value: number) =>
   new Intl.NumberFormat("en-NG", {
@@ -473,14 +524,23 @@ const money = (value: number) =>
   }).format(value);
 const formatOrderDate = (value: string, includeTime = false) => {
   if (!value) return "Date to be confirmed";
-  const date = new Date(/^\d{4}-\d{2}-\d{2}$/.test(value) ? `${value}T00:00:00` : value);
+  const date = new Date(
+    /^\d{4}-\d{2}-\d{2}$/.test(value) ? `${value}T00:00:00` : value,
+  );
   if (Number.isNaN(date.getTime())) return value;
   const dayInLagos = (input: Date) =>
-    new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Lagos", year: "numeric", month: "2-digit", day: "2-digit" }).format(input);
+    new Intl.DateTimeFormat("en-CA", {
+      timeZone: "Africa/Lagos",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+    }).format(input);
   const dateOnly = /^\d{4}-\d{2}-\d{2}$/.test(value);
   const today = new Date();
   const dateDistance = Math.round(
-    (Date.parse(`${dayInLagos(date)}T00:00:00Z`) - Date.parse(`${dayInLagos(today)}T00:00:00Z`)) / 86400000,
+    (Date.parse(`${dayInLagos(date)}T00:00:00Z`) -
+      Date.parse(`${dayInLagos(today)}T00:00:00Z`)) /
+      86400000,
   );
   if (!includeTime || dateOnly) {
     if (dateDistance === 0) return "Today";
@@ -524,20 +584,40 @@ function App() {
   const [routeParams] = useSearchParams();
   const [data, setData] = useState<AdminData>(readData);
   const [preview, setPreview] = useState(false);
-  const session = useRequest<{ id: string; name: string; email: string }>("/api/auth/me");
-  const workspace = useRequest<AdminData>("/api/admin/workspace", { immediate: preview });
-  const logoutRequest = useRequest<unknown>("/api/auth/logout", { immediate: false });
-  const notificationRequest = useRequest<{ id?: string; _id?: string; title: string; message: string; createdAt: string; readAt?: string }[]>("/api/admin/notifications", { immediate: false });
+  const session = useRequest<{ id: string; name: string; email: string }>(
+    "/api/auth/me",
+  );
+  const workspace = useRequest<AdminData>("/api/admin/workspace", {
+    immediate: false,
+  });
+  const logoutRequest = useRequest<unknown>("/api/auth/logout", {
+    immediate: false,
+  });
+  const notificationRequest = useRequest<
+    {
+      id?: string;
+      _id?: string;
+      title: string;
+      message: string;
+      createdAt: string;
+      readAt?: string;
+    }[]
+  >("/api/admin/notifications", { immediate: false });
   const [moreOpen, setMoreOpen] = useState(false);
   const [toast, setToast] = useState("");
   const [noticeOpen, setNoticeOpen] = useState(false);
   const location = useLocation();
   const navigate = useNavigate();
-  useEffect(() => { if (session.data) setPreview(true); }, [session.data]);
-  useEffect(() => { if (workspace.data) setData(workspace.data); }, [workspace.data]);
   useEffect(() => {
-    localStorage.setItem(KEY, JSON.stringify(data));
-  }, [data]);
+    if (session.data) setPreview(true);
+  }, [session.data]);
+  useEffect(() => {
+    if (workspace.data) setData(workspace.data);
+  }, [workspace.data]);
+  useEffect(() => {
+    if (preview && !routeParams.has("token"))
+      void workspace.execute({ force: true });
+  }, [preview, location.pathname, routeParams, workspace.execute]);
   useEffect(() => {
     if (toast) {
       const timer = window.setTimeout(() => setToast(""), 2800);
@@ -547,9 +627,18 @@ function App() {
   const update = (change: Partial<AdminData>) =>
     setData((current) => ({ ...current, ...change }));
   const notify = (message: string) => setToast(message);
-  const newOrderCount = data.orders.filter((order) => order.status === "New").length;
-  const newRequestCount = data.requests.filter((request) => request.status === "New").length;
-  const itemCount = (to: string) => to === "/orders" ? newOrderCount : to === "/requests" ? newRequestCount : undefined;
+  const newOrderCount = data.orders.filter(
+    (order) => order.status === "New",
+  ).length;
+  const newRequestCount = data.requests.filter(
+    (request) => request.status === "New",
+  ).length;
+  const itemCount = (to: string) =>
+    to === "/orders"
+      ? newOrderCount
+      : to === "/requests"
+        ? newRequestCount
+        : undefined;
   const enterPreview = () => {
     setPreview(true);
     navigate("/");
@@ -562,7 +651,8 @@ function App() {
   };
   const pageName =
     navItems.find((item) => item.to === location.pathname)?.label ?? "Overview";
-  if (!preview || routeParams.has("token")) return <SignIn onAuthenticated={enterPreview} />;
+  if (!preview || routeParams.has("token"))
+    return <SignIn onAuthenticated={enterPreview} />;
 
   return (
     <div className="min-h-screen bg-[var(--canvas)] text-[var(--ink)]">
@@ -620,12 +710,17 @@ function App() {
             {dateLabel}
           </span>
           <button
-            onClick={() => { setNoticeOpen(true); void notificationRequest.execute({ force: true }); }}
+            onClick={() => {
+              setNoticeOpen(true);
+              void notificationRequest.execute({ force: true });
+            }}
             className="relative grid size-10 place-items-center rounded-xl text-[#52635e] hover:bg-[#f2f5f1]"
             aria-label="Notifications"
           >
             <Bell size={19} />
-            {(notificationRequest.data ?? []).some((item) => !item.readAt) && <i className="absolute right-[9px] top-[8px] size-2 rounded-full bg-[var(--rose)] ring-2 ring-white" />}
+            {(notificationRequest.data ?? []).some((item) => !item.readAt) && (
+              <i className="absolute right-[9px] top-[8px] size-2 rounded-full bg-[var(--rose)] ring-2 ring-white" />
+            )}
           </button>
           <div className="hidden h-7 w-px bg-[var(--line)] sm:block" />
           <button
@@ -706,10 +801,34 @@ function App() {
       {noticeOpen && (
         <Modal title="Notifications" onClose={() => setNoticeOpen(false)}>
           <div className="space-y-3">
-            {notificationRequest.loading && <p className="text-sm text-[var(--muted)]">Loading notifications…</p>}
-            {notificationRequest.error && <p role="alert" className="text-sm text-red-700">{notificationRequest.error.message}</p>}
-            {(notificationRequest.data ?? []).map((item) => <Notice key={item.id ?? item._id} icon={Bell} title={item.title} detail={item.message} time={new Date(item.createdAt).toLocaleString("en-NG", { dateStyle: "medium", timeStyle: "short" })} />)}
-            {!notificationRequest.loading && !(notificationRequest.data ?? []).length && <p className="py-4 text-sm text-[var(--muted)]">No notifications yet.</p>}
+            {notificationRequest.loading && (
+              <p className="text-sm text-[var(--muted)]">
+                Loading notifications…
+              </p>
+            )}
+            {notificationRequest.error && (
+              <p role="alert" className="text-sm text-red-700">
+                {notificationRequest.error.message}
+              </p>
+            )}
+            {(notificationRequest.data ?? []).map((item) => (
+              <Notice
+                key={item.id ?? item._id}
+                icon={Bell}
+                title={item.title}
+                detail={item.message}
+                time={new Date(item.createdAt).toLocaleString("en-NG", {
+                  dateStyle: "medium",
+                  timeStyle: "short",
+                })}
+              />
+            ))}
+            {!notificationRequest.loading &&
+              !(notificationRequest.data ?? []).length && (
+                <p className="py-4 text-sm text-[var(--muted)]">
+                  No notifications yet.
+                </p>
+              )}
           </div>
         </Modal>
       )}
@@ -873,8 +992,14 @@ function SignIn({ onAuthenticated }: { onAuthenticated: () => void }) {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [show, setShow] = useState(false);
-  const login = useRequest<{ id: string; name: string; email: string }>("/api/auth/login", { immediate: false });
-  const setup = useRequest<{ id: string; name: string; email: string }>("/api/auth/setup", { immediate: false });
+  const login = useRequest<{ id: string; name: string; email: string }>(
+    "/api/auth/login",
+    { immediate: false },
+  );
+  const setup = useRequest<{ id: string; name: string; email: string }>(
+    "/api/auth/setup",
+    { immediate: false },
+  );
   return (
     <main className="grid min-h-screen lg:grid-cols-[1.05fr_.95fr]">
       <section className="relative hidden overflow-hidden bg-[#07555a] px-12 py-12 text-white lg:flex lg:flex-col lg:justify-between xl:px-20">
@@ -913,31 +1038,44 @@ function SignIn({ onAuthenticated }: { onAuthenticated: () => void }) {
               {inviteToken ? "Staff account invitation" : "Welcome back"}
             </p>
             <h2 className="mt-2 text-[32px] font-semibold tracking-[-.04em]">
-              {inviteToken ? "Set up your staff account" : "Sign in to your workspace"}
+              {inviteToken
+                ? "Set up your staff account"
+                : "Sign in to your workspace"}
             </h2>
             <p className="mt-2 text-sm leading-6 text-[var(--muted)]">
-              {inviteToken ? "Choose a password with at least 12 characters." : "Use your Flowers by Lara staff account to continue."}
+              {inviteToken
+                ? "Choose a password with at least 12 characters."
+                : "Use your Flowers by Lara staff account to continue."}
             </p>
           </div>
           <form
             onSubmit={(e) => {
               e.preventDefault();
-              const request = inviteToken ? setup.execute({ method: "POST", body: { token: inviteToken, password } }) : login.execute({ method: "POST", body: { email, password } });
-              void request.then((result) => { if (result) onAuthenticated(); });
+              const request = inviteToken
+                ? setup.execute({
+                    method: "POST",
+                    body: { token: inviteToken, password },
+                  })
+                : login.execute({ method: "POST", body: { email, password } });
+              void request.then((result) => {
+                if (result) onAuthenticated();
+              });
             }}
             className="space-y-5"
           >
-            {!inviteToken && <label className="block text-sm font-semibold">
-              Email address
-              <input
-                type="email"
-                required
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                placeholder="Enter your staff email"
-                className="mt-2 h-12 w-full rounded-xl border border-[#dce4dd] bg-white px-3.5 outline-none focus:border-[#4d928b] focus:ring-4 focus:ring-[#e0efeb]"
-              />
-            </label>}
+            {!inviteToken && (
+              <label className="block text-sm font-semibold">
+                Email address
+                <input
+                  type="email"
+                  required
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder="Enter your staff email"
+                  className="mt-2 h-12 w-full rounded-xl border border-[#dce4dd] bg-white px-3.5 outline-none focus:border-[#4d928b] focus:ring-4 focus:ring-[#e0efeb]"
+                />
+              </label>
+            )}
             <label className="block text-sm font-semibold">
               Password
               <span className="relative mt-2 block">
@@ -947,7 +1085,9 @@ function SignIn({ onAuthenticated }: { onAuthenticated: () => void }) {
                   minLength={inviteToken ? 12 : undefined}
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  placeholder={inviteToken ? "Create a password" : "Enter your password"}
+                  placeholder={
+                    inviteToken ? "Create a password" : "Enter your password"
+                  }
                   className="h-12 w-full rounded-xl border border-[#dce4dd] bg-white px-3.5 pr-16 outline-none focus:border-[#4d928b] focus:ring-4 focus:ring-[#e0efeb]"
                 />
                 <button
@@ -959,18 +1099,32 @@ function SignIn({ onAuthenticated }: { onAuthenticated: () => void }) {
                 </button>
               </span>
             </label>
-            {!inviteToken && <div className="flex justify-end">
-              <button
-                type="button"
-                className="text-sm font-semibold text-[var(--teal)]"
-              >
-                Forgot password?
-              </button>
-            </div>}
-            <button disabled={login.loading || setup.loading} className="h-12 w-full rounded-xl bg-[var(--teal)] text-sm font-bold text-white shadow-sm hover:bg-[var(--teal-dark)] disabled:opacity-60">
-              {login.loading || setup.loading ? "Please wait…" : inviteToken ? "Create account" : "Sign in"} <ArrowRight size={16} className="ml-1 inline" />
+            {!inviteToken && (
+              <div className="flex justify-end">
+                <button
+                  type="button"
+                  className="text-sm font-semibold text-[var(--teal)]"
+                >
+                  Forgot password?
+                </button>
+              </div>
+            )}
+            <button
+              disabled={login.loading || setup.loading}
+              className="h-12 w-full rounded-xl bg-[var(--teal)] text-sm font-bold text-white shadow-sm hover:bg-[var(--teal-dark)] disabled:opacity-60"
+            >
+              {login.loading || setup.loading
+                ? "Please wait…"
+                : inviteToken
+                  ? "Create account"
+                  : "Sign in"}{" "}
+              <ArrowRight size={16} className="ml-1 inline" />
             </button>
-            {(inviteToken ? setup.error : login.error) && <p role="alert" className="text-sm text-red-700">{(inviteToken ? setup.error : login.error)?.message}</p>}
+            {(inviteToken ? setup.error : login.error) && (
+              <p role="alert" className="text-sm text-red-700">
+                {(inviteToken ? setup.error : login.error)?.message}
+              </p>
+            )}
           </form>
         </div>
       </section>
@@ -1651,21 +1805,54 @@ function OrdersPage({
   const [city, setCity] = useState("All states");
   const [fulfillment, setFulfillment] = useState("Any handoff");
   const [selected, setSelected] = useState<Order | null>(null);
-  const [pendingStatus, setPendingStatus] = useState<{ id: string; status: OrderStatus } | null>(null);
-  const statusRequest = useRequest<unknown>(`/api/admin/orders/${pendingStatus?.id ?? "none"}/fulfillment`, { immediate: false });
+  const [pendingStatus, setPendingStatus] = useState<{
+    id: string;
+    status: OrderStatus;
+  } | null>(null);
+  const statusRequest = useRequest<unknown>(
+    `/api/admin/orders/${pendingStatus?.id ?? "none"}/fulfillment`,
+    { immediate: false },
+  );
   useEffect(() => {
     if (!pendingStatus) return;
-    const statusMap: Record<OrderStatus, string> = { New: "new", Preparing: "preparing", "Ready for pickup": "ready_for_pickup", "Out for delivery": "out_for_delivery", Completed: "completed" };
-    void statusRequest.execute({ method: "PATCH", body: { status: statusMap[pendingStatus.status] } }).then((result) => {
-      if (!result) { notify(statusRequest.error?.message ?? "Could not update this order"); setPendingStatus(null); return; }
-      update({ orders: data.orders.map((order) => order.id === pendingStatus.id ? { ...order, status: pendingStatus.status } : order) });
-      setSelected((current) => current?.id === pendingStatus.id ? { ...current, status: pendingStatus.status } : current);
-      notify(`Order moved to ${pendingStatus.status.toLowerCase()}`);
-      setPendingStatus(null);
-    });
+    const statusMap: Record<OrderStatus, string> = {
+      New: "new",
+      Preparing: "preparing",
+      "Ready for pickup": "ready_for_pickup",
+      "Out for delivery": "out_for_delivery",
+      Completed: "completed",
+    };
+    void statusRequest
+      .execute({
+        method: "PATCH",
+        body: { status: statusMap[pendingStatus.status] },
+      })
+      .then((result) => {
+        if (!result) {
+          notify(statusRequest.error?.message ?? "Could not update this order");
+          setPendingStatus(null);
+          return;
+        }
+        update({
+          orders: data.orders.map((order) =>
+            order.id === pendingStatus.id
+              ? { ...order, status: pendingStatus.status }
+              : order,
+          ),
+        });
+        setSelected((current) =>
+          current?.id === pendingStatus.id
+            ? { ...current, status: pendingStatus.status }
+            : current,
+        );
+        notify(`Order moved to ${pendingStatus.status.toLowerCase()}`);
+        setPendingStatus(null);
+      });
   }, [pendingStatus, statusRequest.execute]);
   const tabs = ["All", "New", "Today", "Upcoming"];
-  const orderStates = [...new Set(data.orders.map((order) => order.city).filter(Boolean))].sort();
+  const orderStates = [
+    ...new Set(data.orders.map((order) => order.city).filter(Boolean)),
+  ].sort();
   const filtered = useMemo(
     () =>
       data.orders.filter((o) => {
@@ -1692,10 +1879,7 @@ function OrdersPage({
   };
   return (
     <>
-      <PageHeader
-        title="Orders"
-        subtitle="Follow each order from payment through delivery or pickup."
-      />
+      <PageHeader title="Orders" />
       <Card className="overflow-hidden">
         <div className="flex gap-1 overflow-x-auto border-b border-[var(--line)] px-3 pt-2.5 sm:px-5">
           {tabs.map((t) => (
@@ -1725,7 +1909,9 @@ function OrdersPage({
           <div className="flex gap-2 overflow-x-auto">
             <Select value={city} onChange={setCity} label="Filter by state">
               <option>All states</option>
-              {orderStates.map((state) => <option key={state}>{state}</option>)}
+              {orderStates.map((state) => (
+                <option key={state}>{state}</option>
+              ))}
             </Select>
             <Select
               value={fulfillment}
@@ -1873,7 +2059,8 @@ function OrdersPage({
                   <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
                     <OrderPills order={o} />
                     <span className="text-[10px] font-medium text-[#65746e]">
-                      Delivery {formatOrderDate(o.date)} <ChevronRight size={14} className="inline" />
+                      Delivery {formatOrderDate(o.date)}{" "}
+                      <ChevronRight size={14} className="inline" />
                     </span>
                   </div>
                 </button>
@@ -1908,7 +2095,11 @@ function OrderDetail({
   statusLoading: boolean;
 }) {
   return (
-    <Modal title={`Order ${order.reference || "details"}`} onClose={onClose} wide>
+    <Modal
+      title={`Order ${order.reference || "details"}`}
+      onClose={onClose}
+      wide
+    >
       <div className="flex flex-wrap items-center gap-2">
         <Pill
           tone={
@@ -1969,7 +2160,9 @@ function OrderDetail({
             <CalendarDays size={14} />
             Delivery {formatOrderDate(order.date)}
           </p>
-          <p className="mt-2 text-xs text-[var(--muted)]">Placed {formatOrderDate(order.created, true)}</p>
+          <p className="mt-2 text-xs text-[var(--muted)]">
+            Placed {formatOrderDate(order.created, true)}
+          </p>
         </section>
       </div>
       <div className="mt-5 border-t border-[var(--line)] pt-4">
@@ -2041,8 +2234,14 @@ function RequestsPage({
 }) {
   const [query, setQuery] = useState("");
   const [selected, setSelected] = useState<BouquetRequest | null>(null);
-  const quoteRequest = useRequest<{ emailSent: boolean; quoteUrl?: string }>(`/api/admin/custom-requests/${selected?.id ?? "none"}/quote`, { immediate: false });
-  const statusRequest = useRequest<unknown>(`/api/admin/custom-requests/${selected?.id ?? "none"}/status`, { immediate: false });
+  const quoteRequest = useRequest<{ emailSent: boolean; quoteUrl?: string }>(
+    `/api/admin/custom-requests/${selected?.id ?? "none"}/quote`,
+    { immediate: false },
+  );
+  const statusRequest = useRequest<unknown>(
+    `/api/admin/custom-requests/${selected?.id ?? "none"}/status`,
+    { immediate: false },
+  );
   const filtered = data.requests.filter((r) =>
     `${r.id} ${r.name} ${r.flowers.join(" ")}`
       .toLowerCase()
@@ -2054,18 +2253,44 @@ function RequestsPage({
     quote?: number,
   ) => {
     if (status === "Paid / Order created") {
-      notify("The paid status is updated automatically after Paystack confirms payment");
+      notify(
+        "The paid status is updated automatically after Paystack confirms payment",
+      );
       return;
     }
     if (status === "Quote sent") {
-      if (!quote || quote <= 0) { notify("Enter a quote amount greater than zero"); return; }
-      const result = await quoteRequest.execute({ method: "POST", body: { bouquetAmount: quote } });
-      if (!result) { notify(quoteRequest.error?.message ?? "Could not issue the quote"); return; }
-      if (!result.emailSent && result.quoteUrl) window.prompt("Email delivery is not configured. Copy this secure quote link and send it to the customer:", result.quoteUrl);
+      if (!quote || quote <= 0) {
+        notify("Enter a quote amount greater than zero");
+        return;
+      }
+      const result = await quoteRequest.execute({
+        method: "POST",
+        body: { bouquetAmount: quote },
+      });
+      if (!result) {
+        notify(quoteRequest.error?.message ?? "Could not issue the quote");
+        return;
+      }
+      if (!result.emailSent && result.quoteUrl)
+        window.prompt(
+          "Email delivery is not configured. Copy this secure quote link and send it to the customer:",
+          result.quoteUrl,
+        );
     } else {
-      const apiStatus = status === "Reviewing" ? "reviewing" : status === "Closed" ? "closed" : "new";
-      const result = await statusRequest.execute({ method: "PATCH", body: { status: apiStatus } });
-      if (!result) { notify(statusRequest.error?.message ?? "Could not update the request"); return; }
+      const apiStatus =
+        status === "Reviewing"
+          ? "reviewing"
+          : status === "Closed"
+            ? "closed"
+            : "new";
+      const result = await statusRequest.execute({
+        method: "PATCH",
+        body: { status: apiStatus },
+      });
+      if (!result) {
+        notify(statusRequest.error?.message ?? "Could not update the request");
+        return;
+      }
     }
     update({
       requests: data.requests.map((r) =>
@@ -2364,7 +2589,10 @@ function EnquiriesPage({
   const [tab, setTab] = useState("New");
   const [query, setQuery] = useState("");
   const [selected, setSelected] = useState<Enquiry | null>(null);
-  const statusRequest = useRequest<unknown>(`/api/admin/enquiries/${selected?.id ?? "none"}/status`, { immediate: false });
+  const statusRequest = useRequest<unknown>(
+    `/api/admin/enquiries/${selected?.id ?? "none"}/status`,
+    { immediate: false },
+  );
   const filtered = data.enquiries.filter(
     (e) =>
       (tab === "All" || e.status === tab) &&
@@ -2373,8 +2601,14 @@ function EnquiriesPage({
         .includes(query.toLowerCase()),
   );
   const setStatus = async (id: string, status: Enquiry["status"]) => {
-    const result = await statusRequest.execute({ method: "PATCH", body: { status: status.toLowerCase() } });
-    if (!result) { notify(statusRequest.error?.message ?? "Could not update this enquiry"); return; }
+    const result = await statusRequest.execute({
+      method: "PATCH",
+      body: { status: status.toLowerCase() },
+    });
+    if (!result) {
+      notify(statusRequest.error?.message ?? "Could not update this enquiry");
+      return;
+    }
     update({
       enquiries: data.enquiries.map((e) =>
         e.id === id ? { ...e, status } : e,
@@ -2656,16 +2890,53 @@ function ProductsPage({
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState("All categories");
   const navigate = useNavigate();
-  const [pendingAvailability, setPendingAvailability] = useState<{ productId: string; sizeName: string; inStock: boolean } | null>(null);
-  const availabilityRequest = useRequest<unknown>(`/api/admin/products/${pendingAvailability?.productId ?? "none"}/availability`, { immediate: false });
+  const [pendingAvailability, setPendingAvailability] = useState<{
+    productId: string;
+    sizeName: string;
+    inStock: boolean;
+  } | null>(null);
+  const availabilityRequest = useRequest<unknown>(
+    `/api/admin/products/${pendingAvailability?.productId ?? "none"}/availability`,
+    { immediate: false },
+  );
   useEffect(() => {
     if (!pendingAvailability) return;
-    void availabilityRequest.execute({ method: "PATCH", body: { sizeName: pendingAvailability.sizeName, inStock: pendingAvailability.inStock } }).then((result) => {
-      if (!result) { notify(availabilityRequest.error?.message ?? "Could not update availability"); setPendingAvailability(null); return; }
-      update({ products: data.products.map((product) => product.id === pendingAvailability.productId ? { ...product, sizes: product.sizes.map((size) => size.name === pendingAvailability.sizeName ? { ...size, inStock: pendingAvailability.inStock } : size) } : product) });
-      notify(`${pendingAvailability.sizeName} marked ${pendingAvailability.inStock ? "in stock" : "sold out"}`);
-      setPendingAvailability(null);
-    });
+    void availabilityRequest
+      .execute({
+        method: "PATCH",
+        body: {
+          sizeName: pendingAvailability.sizeName,
+          inStock: pendingAvailability.inStock,
+        },
+      })
+      .then((result) => {
+        if (!result) {
+          notify(
+            availabilityRequest.error?.message ??
+              "Could not update availability",
+          );
+          setPendingAvailability(null);
+          return;
+        }
+        update({
+          products: data.products.map((product) =>
+            product.id === pendingAvailability.productId
+              ? {
+                  ...product,
+                  sizes: product.sizes.map((size) =>
+                    size.name === pendingAvailability.sizeName
+                      ? { ...size, inStock: pendingAvailability.inStock }
+                      : size,
+                  ),
+                }
+              : product,
+          ),
+        });
+        notify(
+          `${pendingAvailability.sizeName} marked ${pendingAvailability.inStock ? "in stock" : "sold out"}`,
+        );
+        setPendingAvailability(null);
+      });
   }, [pendingAvailability, availabilityRequest.execute]);
   const filtered = data.products.filter(
     (p) =>
@@ -2674,7 +2945,12 @@ function ProductsPage({
   );
   const toggle = (product: Product, sizeName: string) => {
     const size = product.sizes.find((item) => item.name === sizeName);
-    if (size) setPendingAvailability({ productId: product.id, sizeName, inStock: !size.inStock });
+    if (size)
+      setPendingAvailability({
+        productId: product.id,
+        sizeName,
+        inStock: !size.inStock,
+      });
   };
   return (
     <>
@@ -2870,9 +3146,21 @@ function ProductEditor({
   notify: (m: string) => void;
 }) {
   const navigate = useNavigate();
-  const createProduct = useRequest<{ id?: string; _id?: string }>("/api/admin/products", { immediate: false });
-  const editProduct = useRequest<{ id?: string; _id?: string }>(`/api/admin/products/${product?.id ?? "none"}`, { immediate: false });
-  const uploadSignature = useRequest<{ cloudName: string; apiKey: string; timestamp: number; folder: string; signature: string }>("/api/admin/media/signature", { immediate: false });
+  const createProduct = useRequest<{ id?: string; _id?: string }>(
+    "/api/admin/products",
+    { immediate: false },
+  );
+  const editProduct = useRequest<{ id?: string; _id?: string }>(
+    `/api/admin/products/${product?.id ?? "none"}`,
+    { immediate: false },
+  );
+  const uploadSignature = useRequest<{
+    cloudName: string;
+    apiKey: string;
+    timestamp: number;
+    folder: string;
+    signature: string;
+  }>("/api/admin/media/signature", { immediate: false });
   const [uploading, setUploading] = useState(false);
   const [uploadProgress, setUploadProgress] = useState(0);
   const initial = product
@@ -2911,16 +3199,30 @@ function ProductEditor({
     }));
   const submit = async (e: FormEvent) => {
     e.preventDefault();
-    const categoryId = form.categoryId ?? data.categoryRecords.find((category) => category.name === form.category)?.id;
-    if (!categoryId) { notify("Create or select an active product category first"); return; }
-    if (!form.occasions?.length) { notify("Select at least one occasion for this flower"); return; }
+    const categoryId =
+      form.categoryId ??
+      data.categoryRecords.find((category) => category.name === form.category)
+        ?.id;
+    if (!categoryId) {
+      notify("Create or select an active product category first");
+      return;
+    }
+    if (!form.occasions?.length) {
+      notify("Select at least one occasion for this flower");
+      return;
+    }
     const cover = form.images?.[0] || form.image;
     const payload = {
       name: form.name,
       categoryId,
       occasions: form.occasions,
       description: form.description,
-      images: (form.images ?? []).map((secureUrl, position) => ({ secureUrl, cloudinaryPublicId: form.imagePublicIds?.[position], alt: form.name, position })),
+      images: (form.images ?? []).map((secureUrl, position) => ({
+        secureUrl,
+        cloudinaryPublicId: form.imagePublicIds?.[position],
+        alt: form.name,
+        position,
+      })),
       sizes: form.sizes.map((size, position) => ({ ...size, position })),
       addOnIds: form.addOnIds ?? [],
       status: form.status === "Published" ? "published" : "draft",
@@ -2928,9 +3230,22 @@ function ProductEditor({
     const result = product
       ? await editProduct.execute({ method: "PUT", body: payload })
       : await createProduct.execute({ method: "POST", body: payload });
-    if (!result) { notify((product ? editProduct.error : createProduct.error)?.message ?? "Could not save this product"); return; }
-    const saved = { ...form, id: result.id ?? result._id ?? form.id, categoryId, image: cover };
-    const products = product ? data.products.map((item) => item.id === product.id ? saved : item) : [saved, ...data.products];
+    if (!result) {
+      notify(
+        (product ? editProduct.error : createProduct.error)?.message ??
+          "Could not save this product",
+      );
+      return;
+    }
+    const saved = {
+      ...form,
+      id: result.id ?? result._id ?? form.id,
+      categoryId,
+      image: cover,
+    };
+    const products = product
+      ? data.products.map((item) => (item.id === product.id ? saved : item))
+      : [saved, ...data.products];
     update({ products });
     notify(
       form.status === "Published"
@@ -2945,46 +3260,110 @@ function ProductEditor({
     const selected = Array.from(files).slice(0, remaining);
     if (files.length > remaining) notify("A product can have up to 8 images");
     const signature = await uploadSignature.execute();
-    if (!signature) { notify(uploadSignature.error?.message ?? "Image uploads are not configured yet"); return; }
+    if (!signature) {
+      notify(
+        uploadSignature.error?.message ??
+          "Image uploads are not configured yet",
+      );
+      return;
+    }
     setUploading(true);
     setUploadProgress(0);
     try {
       const fileProgress = selected.map(() => 0);
-      const uploaded = await Promise.all(selected.map(async (file, index) => {
-        const formData = new FormData();
-        formData.append("file", file);
-        formData.append("api_key", signature.apiKey);
-        formData.append("timestamp", String(signature.timestamp));
-        formData.append("folder", signature.folder);
-        formData.append("signature", signature.signature);
-        const result = await new Promise<{ secure_url?: string; public_id?: string; error?: { message?: string } }>((resolve, reject) => {
-          const request = new XMLHttpRequest();
-          request.open("POST", `https://api.cloudinary.com/v1_1/${signature.cloudName}/image/upload`);
-          request.upload.addEventListener("progress", (event) => {
-            if (!event.lengthComputable) return;
-            fileProgress[index] = Math.round((event.loaded / event.total) * 100);
-            setUploadProgress(Math.round(fileProgress.reduce((sum, progress) => sum + progress, 0) / fileProgress.length));
+      const uploaded = await Promise.all(
+        selected.map(async (file, index) => {
+          const formData = new FormData();
+          formData.append("file", file);
+          formData.append("api_key", signature.apiKey);
+          formData.append("timestamp", String(signature.timestamp));
+          formData.append("folder", signature.folder);
+          formData.append("signature", signature.signature);
+          const result = await new Promise<{
+            secure_url?: string;
+            public_id?: string;
+            error?: { message?: string };
+          }>((resolve, reject) => {
+            const request = new XMLHttpRequest();
+            request.open(
+              "POST",
+              `https://api.cloudinary.com/v1_1/${signature.cloudName}/image/upload`,
+            );
+            request.upload.addEventListener("progress", (event) => {
+              if (!event.lengthComputable) return;
+              fileProgress[index] = Math.round(
+                (event.loaded / event.total) * 100,
+              );
+              setUploadProgress(
+                Math.round(
+                  fileProgress.reduce((sum, progress) => sum + progress, 0) /
+                    fileProgress.length,
+                ),
+              );
+            });
+            request.addEventListener("load", () => {
+              try {
+                const payload = JSON.parse(request.responseText) as {
+                  secure_url?: string;
+                  public_id?: string;
+                  error?: { message?: string };
+                };
+                if (request.status < 200 || request.status >= 300)
+                  reject(
+                    new Error(
+                      payload.error?.message ?? "Cloudinary upload failed",
+                    ),
+                  );
+                else resolve(payload);
+              } catch {
+                reject(
+                  new Error("Cloudinary returned an invalid upload response"),
+                );
+              }
+            });
+            request.addEventListener("error", () =>
+              reject(new Error("Could not reach Cloudinary")),
+            );
+            request.addEventListener("abort", () =>
+              reject(new Error("Photo upload was cancelled")),
+            );
+            request.send(formData);
           });
-          request.addEventListener("load", () => {
-            try {
-              const payload = JSON.parse(request.responseText) as { secure_url?: string; public_id?: string; error?: { message?: string } };
-              if (request.status < 200 || request.status >= 300) reject(new Error(payload.error?.message ?? "Cloudinary upload failed"));
-              else resolve(payload);
-            } catch { reject(new Error("Cloudinary returned an invalid upload response")); }
-          });
-          request.addEventListener("error", () => reject(new Error("Could not reach Cloudinary")));
-          request.addEventListener("abort", () => reject(new Error("Photo upload was cancelled")));
-          request.send(formData);
-        });
-        if (!result.secure_url || !result.public_id) throw new Error(result.error?.message ?? "Cloudinary upload failed");
-        fileProgress[index] = 100;
-        setUploadProgress(Math.round(fileProgress.reduce((sum, progress) => sum + progress, 0) / fileProgress.length));
-        return { secureUrl: result.secure_url, publicId: result.public_id };
+          if (!result.secure_url || !result.public_id)
+            throw new Error(
+              result.error?.message ?? "Cloudinary upload failed",
+            );
+          fileProgress[index] = 100;
+          setUploadProgress(
+            Math.round(
+              fileProgress.reduce((sum, progress) => sum + progress, 0) /
+                fileProgress.length,
+            ),
+          );
+          return { secureUrl: result.secure_url, publicId: result.public_id };
+        }),
+      );
+      setForm((current) => ({
+        ...current,
+        images: [
+          ...(current.images ?? []),
+          ...uploaded.map((image) => image.secureUrl),
+        ],
+        imagePublicIds: [
+          ...(current.imagePublicIds ?? []),
+          ...uploaded.map((image) => image.publicId),
+        ],
+        image: current.images?.[0] ?? uploaded[0]?.secureUrl ?? current.image,
       }));
-      setForm((current) => ({ ...current, images: [...(current.images ?? []), ...uploaded.map((image) => image.secureUrl)], imagePublicIds: [...(current.imagePublicIds ?? []), ...uploaded.map((image) => image.publicId)], image: current.images?.[0] ?? uploaded[0]?.secureUrl ?? current.image }));
     } catch (cause) {
-      notify(cause instanceof Error ? cause.message : "Could not upload product photos");
-    } finally { setUploading(false); }
+      notify(
+        cause instanceof Error
+          ? cause.message
+          : "Could not upload product photos",
+      );
+    } finally {
+      setUploading(false);
+    }
   };
   return (
     <>
@@ -3017,12 +3396,23 @@ function ProductEditor({
                 <select
                   value={form.category}
                   required
-                  onChange={(e) => { const categoryName=e.target.value; setForm((current)=>({...current,category:categoryName,categoryId:data.categoryRecords.find((item)=>item.name===categoryName)?.id})); }}
+                  onChange={(e) => {
+                    const categoryName = e.target.value;
+                    setForm((current) => ({
+                      ...current,
+                      category: categoryName,
+                      categoryId: data.categoryRecords.find(
+                        (item) => item.name === categoryName,
+                      )?.id,
+                    }));
+                  }}
                   className="mt-2 h-11 w-full rounded-xl border border-[#dce4dd] bg-white px-3 text-sm"
                 >
                   <option value="">Choose a category</option>
                   {data.categories.map((c) => (
-                    <option key={c} value={c}>{c}</option>
+                    <option key={c} value={c}>
+                      {c}
+                    </option>
                   ))}
                 </select>
               </FormField>
@@ -3039,11 +3429,30 @@ function ProductEditor({
           <Card className="p-4 sm:p-5">
             <fieldset>
               <legend className="font-bold">Occasions</legend>
-              <p className="mt-1 text-xs text-[var(--muted)]">Choose at least one occasion customers can shop this flower for.</p>
+              <p className="mt-1 text-xs text-[var(--muted)]">
+                Choose at least one occasion customers can shop this flower for.
+              </p>
               <div className="mt-3 grid gap-2 sm:grid-cols-2">
                 {PRODUCT_OCCASIONS.map((occasion) => (
-                  <label key={occasion} className="flex min-h-10 items-center gap-2 rounded-lg border border-[#e4ebe5] px-3 text-sm">
-                    <input type="checkbox" checked={form.occasions?.includes(occasion) ?? false} onChange={(event) => setForm((current) => ({ ...current, occasions: event.target.checked ? [...(current.occasions ?? []), occasion] : (current.occasions ?? []).filter((item) => item !== occasion) }))} className="size-4 accent-[#07555a]" />
+                  <label
+                    key={occasion}
+                    className="flex min-h-10 items-center gap-2 rounded-lg border border-[#e4ebe5] px-3 text-sm"
+                  >
+                    <input
+                      type="checkbox"
+                      checked={form.occasions?.includes(occasion) ?? false}
+                      onChange={(event) =>
+                        setForm((current) => ({
+                          ...current,
+                          occasions: event.target.checked
+                            ? [...(current.occasions ?? []), occasion]
+                            : (current.occasions ?? []).filter(
+                                (item) => item !== occasion,
+                              ),
+                        }))
+                      }
+                      className="size-4 accent-[#07555a]"
+                    />
                     {occasion}
                   </label>
                 ))}
@@ -3067,7 +3476,26 @@ function ProductEditor({
               <span className="mt-1 text-xs text-[var(--muted)]">
                 Select multiple images from your device
               </span>
-              {uploading && <div className="mt-3 w-full max-w-xs"><div className="h-2 overflow-hidden rounded-full bg-[#dce8df]" role="progressbar" aria-label="Photo upload progress" aria-valuemin={0} aria-valuemax={100} aria-valuenow={uploadProgress}><div className="h-full rounded-full bg-[var(--teal)] transition-[width] duration-150" style={{ width: `${uploadProgress}%` }} /></div><span className="mt-1 block text-xs font-semibold text-[var(--teal)]">{uploadProgress}%</span></div>}
+              {uploading && (
+                <div className="mt-3 w-full max-w-xs">
+                  <div
+                    className="h-2 overflow-hidden rounded-full bg-[#dce8df]"
+                    role="progressbar"
+                    aria-label="Photo upload progress"
+                    aria-valuemin={0}
+                    aria-valuemax={100}
+                    aria-valuenow={uploadProgress}
+                  >
+                    <div
+                      className="h-full rounded-full bg-[var(--teal)] transition-[width] duration-150"
+                      style={{ width: `${uploadProgress}%` }}
+                    />
+                  </div>
+                  <span className="mt-1 block text-xs font-semibold text-[var(--teal)]">
+                    {uploadProgress}%
+                  </span>
+                </div>
+              )}
               <input
                 type="file"
                 disabled={uploading}
@@ -3103,8 +3531,15 @@ function ProductEditor({
                           const images = (f.images ?? []).filter(
                             (_, n) => n !== i,
                           );
-                          const imagePublicIds = (f.imagePublicIds ?? []).filter((_, n) => n !== i);
-                          return { ...f, images, imagePublicIds, image: images[0] ?? "" };
+                          const imagePublicIds = (
+                            f.imagePublicIds ?? []
+                          ).filter((_, n) => n !== i);
+                          return {
+                            ...f,
+                            images,
+                            imagePublicIds,
+                            image: images[0] ?? "",
+                          };
                         })
                       }
                       className="absolute right-1 top-1 grid size-7 place-items-center rounded-full bg-white/95 text-[#6c4a52] shadow"
@@ -3220,7 +3655,12 @@ function ProductEditor({
             <Button variant="outline" onClick={() => navigate("/products")}>
               Cancel
             </Button>
-            <Button type="submit" disabled={createProduct.loading || editProduct.loading || uploading}>
+            <Button
+              type="submit"
+              disabled={
+                createProduct.loading || editProduct.loading || uploading
+              }
+            >
               {form.status === "Published"
                 ? "Save and publish"
                 : "Save as draft"}
@@ -3242,23 +3682,76 @@ function CategoryEditor({
   notify: (m: string) => void;
 }) {
   const [value, setValue] = useState("");
-  const [pending, setPending] = useState<{ id?: string; kind: "create" | "rename" | "disable"; name?: string; oldName?: string } | null>(null);
-  const categoryRequest = useRequest<{ id: string; name: string; active: boolean }>(pending?.id ? `/api/admin/categories/${pending.id}` : "/api/admin/categories", { immediate: false });
+  const [pending, setPending] = useState<{
+    id?: string;
+    kind: "create" | "rename" | "disable";
+    name?: string;
+    oldName?: string;
+  } | null>(null);
+  const categoryRequest = useRequest<{
+    id: string;
+    name: string;
+    active: boolean;
+  }>(
+    pending?.id
+      ? `/api/admin/categories/${pending.id}`
+      : "/api/admin/categories",
+    { immediate: false },
+  );
   useEffect(() => {
     if (!pending) return;
-    const operation = pending.kind === "create"
-      ? categoryRequest.execute({ method: "POST", body: { name: pending.name } })
-      : categoryRequest.execute({ method: "PATCH", body: pending.kind === "disable" ? { active: false } : { name: pending.name } });
+    const operation =
+      pending.kind === "create"
+        ? categoryRequest.execute({
+            method: "POST",
+            body: { name: pending.name },
+          })
+        : categoryRequest.execute({
+            method: "PATCH",
+            body:
+              pending.kind === "disable"
+                ? { active: false }
+                : { name: pending.name },
+          });
     void operation.then((result) => {
-      if (!result) { notify(categoryRequest.error?.message ?? "Could not save category"); setPending(null); return; }
-      const records = pending.kind === "create"
-        ? [...data.categoryRecords, result]
-        : data.categoryRecords.map((item) => item.id === result.id ? result : item);
-      const categories = pending.kind === "create"
-        ? [...data.categories, result.name]
-        : pending.kind === "disable" ? data.categories.filter((item) => item !== pending.oldName) : data.categories.map((item) => item === pending.oldName ? result.name : item);
-      update({ categoryRecords: records, categories, products: pending.kind === "rename" ? data.products.map((item) => item.category === pending.oldName ? { ...item, category: result.name, categoryId: result.id } : item) : data.products });
-      notify(pending.kind === "create" ? "Category added" : pending.kind === "disable" ? "Category removed" : "Category updated");
+      if (!result) {
+        notify(categoryRequest.error?.message ?? "Could not save category");
+        setPending(null);
+        return;
+      }
+      const records =
+        pending.kind === "create"
+          ? [...data.categoryRecords, result]
+          : data.categoryRecords.map((item) =>
+              item.id === result.id ? result : item,
+            );
+      const categories =
+        pending.kind === "create"
+          ? [...data.categories, result.name]
+          : pending.kind === "disable"
+            ? data.categories.filter((item) => item !== pending.oldName)
+            : data.categories.map((item) =>
+                item === pending.oldName ? result.name : item,
+              );
+      update({
+        categoryRecords: records,
+        categories,
+        products:
+          pending.kind === "rename"
+            ? data.products.map((item) =>
+                item.category === pending.oldName
+                  ? { ...item, category: result.name, categoryId: result.id }
+                  : item,
+              )
+            : data.products,
+      });
+      notify(
+        pending.kind === "create"
+          ? "Category added"
+          : pending.kind === "disable"
+            ? "Category removed"
+            : "Category updated",
+      );
       if (pending.kind === "create") setValue("");
       setPending(null);
     });
@@ -3271,7 +3764,10 @@ function CategoryEditor({
       return;
     }
     const record = data.categoryRecords.find((item) => item.name === oldName);
-    if (!record) { notify("This category is not connected to the server yet"); return; }
+    if (!record) {
+      notify("This category is not connected to the server yet");
+      return;
+    }
     setPending({ id: record.id, kind: "rename", name: clean, oldName });
   };
   return (
@@ -3296,8 +3792,11 @@ function CategoryEditor({
                   : "Remove category"
               }
               onClick={() => {
-                const record = data.categoryRecords.find((item) => item.name === c);
-                if (record) setPending({ id: record.id, kind: "disable", oldName: c });
+                const record = data.categoryRecords.find(
+                  (item) => item.name === c,
+                );
+                if (record)
+                  setPending({ id: record.id, kind: "disable", oldName: c });
               }}
               className="grid size-9 place-items-center rounded-lg text-[#89948e] hover:bg-[#f8e9ed] hover:text-[var(--rose)] disabled:opacity-35"
               aria-label={`Remove ${c}`}
@@ -3350,16 +3849,39 @@ function AddonManager({
 }) {
   const [name, setName] = useState("");
   const [price, setPrice] = useState("");
-  const [pendingAddOn, setPendingAddOn] = useState<{ id: string; change: { name?: string; price?: number; active?: boolean } } | null>(null);
-  const addOnRequest = useRequest<{ id: string; name: string; price: number; active: boolean }>("/api/admin/add-ons", { immediate: false });
-  const updateAddOn = useRequest<{ id: string; name: string; price: number; active: boolean }>(`/api/admin/add-ons/${pendingAddOn?.id ?? "none"}`, { immediate: false });
+  const [pendingAddOn, setPendingAddOn] = useState<{
+    id: string;
+    change: { name?: string; price?: number; active?: boolean };
+  } | null>(null);
+  const addOnRequest = useRequest<{
+    id: string;
+    name: string;
+    price: number;
+    active: boolean;
+  }>("/api/admin/add-ons", { immediate: false });
+  const updateAddOn = useRequest<{
+    id: string;
+    name: string;
+    price: number;
+    active: boolean;
+  }>(`/api/admin/add-ons/${pendingAddOn?.id ?? "none"}`, { immediate: false });
   useEffect(() => {
     if (!pendingAddOn) return;
-    void updateAddOn.execute({ method: "PATCH", body: pendingAddOn.change }).then((result) => {
-      if (!result) { notify(updateAddOn.error?.message ?? "Could not update this add-on"); setPendingAddOn(null); return; }
-      update({ addons: data.addons.map((item) => item.id === result.id ? result : item) });
-      setPendingAddOn(null);
-    });
+    void updateAddOn
+      .execute({ method: "PATCH", body: pendingAddOn.change })
+      .then((result) => {
+        if (!result) {
+          notify(updateAddOn.error?.message ?? "Could not update this add-on");
+          setPendingAddOn(null);
+          return;
+        }
+        update({
+          addons: data.addons.map((item) =>
+            item.id === result.id ? result : item,
+          ),
+        });
+        setPendingAddOn(null);
+      });
   }, [pendingAddOn, updateAddOn.execute]);
   return (
     <>
@@ -3392,7 +3914,16 @@ function AddonManager({
                 <input
                   aria-label="Add-on name"
                   defaultValue={a.name}
-                  onBlur={(e) => { if (e.currentTarget.value.trim() && e.currentTarget.value.trim() !== a.name) setPendingAddOn({ id: a.id, change: { name: e.currentTarget.value.trim() } }); }}
+                  onBlur={(e) => {
+                    if (
+                      e.currentTarget.value.trim() &&
+                      e.currentTarget.value.trim() !== a.name
+                    )
+                      setPendingAddOn({
+                        id: a.id,
+                        change: { name: e.currentTarget.value.trim() },
+                      });
+                  }}
                   disabled={updateAddOn.loading}
                   className="w-full bg-transparent text-sm font-bold outline-none"
                 />
@@ -3405,7 +3936,13 @@ function AddonManager({
                 type="number"
                 min="0"
                 defaultValue={a.price || ""}
-                onBlur={(e) => { if (Number(e.currentTarget.value) !== a.price) setPendingAddOn({ id: a.id, change: { price: Number(e.currentTarget.value) } }); }}
+                onBlur={(e) => {
+                  if (Number(e.currentTarget.value) !== a.price)
+                    setPendingAddOn({
+                      id: a.id,
+                      change: { price: Number(e.currentTarget.value) },
+                    });
+                }}
                 disabled={updateAddOn.loading}
                 placeholder="Price ₦"
                 className="h-9 min-w-0 flex-1 rounded-lg border border-[#dce4dd] px-2 text-xs sm:w-28 sm:flex-none"
@@ -3413,7 +3950,9 @@ function AddonManager({
               <button
                 type="button"
                 disabled={updateAddOn.loading}
-                onClick={() => setPendingAddOn({ id: a.id, change: { active: !a.active } })}
+                onClick={() =>
+                  setPendingAddOn({ id: a.id, change: { active: !a.active } })
+                }
                 className={`rounded-full px-2.5 py-1 text-[10px] font-bold ${a.active ? "bg-[#e8f3e9] text-[#397343]" : "bg-[#f0f3ef] text-[#687772]"}`}
               >
                 {a.active ? "Available" : "Hidden"}
@@ -3426,8 +3965,16 @@ function AddonManager({
           onSubmit={async (e) => {
             e.preventDefault();
             if (!name.trim()) return;
-            const created = await addOnRequest.execute({ method: "POST", body: { name: name.trim(), price: Number(price) || 0 } });
-            if (!created) { notify(addOnRequest.error?.message ?? "Could not create this add-on"); return; }
+            const created = await addOnRequest.execute({
+              method: "POST",
+              body: { name: name.trim(), price: Number(price) || 0 },
+            });
+            if (!created) {
+              notify(
+                addOnRequest.error?.message ?? "Could not create this add-on",
+              );
+              return;
+            }
             update({
               addons: [...data.addons, created],
             });
@@ -3449,7 +3996,10 @@ function AddonManager({
             placeholder="Price ₦"
             className="h-10 min-w-0 rounded-lg border border-[#dce4dd] px-2 text-sm"
           />
-          <Button type="submit" disabled={addOnRequest.loading || updateAddOn.loading}>
+          <Button
+            type="submit"
+            disabled={addOnRequest.loading || updateAddOn.loading}
+          >
             <Plus size={14} />
           </Button>
         </form>
@@ -3458,77 +4008,644 @@ function AddonManager({
   );
 }
 
-function DeliveryPage({data,update,notify}:{data:AdminData;update:(change:Partial<AdminData>)=>void;notify:(m:string)=>void}) {
-  const [state,setState]=useState("");
-  const [fee,setFee]=useState("");
-  const [feeDrafts,setFeeDrafts]=useState<Record<string,string>>({});
-  const [pending,setPending]=useState<{id:string;change:{fee?:number;deliverable?:boolean}}|null>(null);
-  const addState=useRequest<{state:string;areas:{id:string;city:string;stateOrTerritory:string;name:string;fee:number;deliverable:boolean}[]}>("/api/admin/delivery-areas/state",{immediate:false});
-  const saveArea=useRequest<{id:string;city:string;stateOrTerritory:string;name:string;fee:number;deliverable:boolean}>(`/api/admin/delivery-areas/${pending?.id??"none"}`,{immediate:false});
-  useEffect(()=>{
-    if(!pending)return;
-    void saveArea.execute({method:"PATCH",body:pending.change}).then(result=>{
-      if(!result){notify(saveArea.error?.message??"Could not update this delivery area");return;}
-      const stateName=result.stateOrTerritory||result.city;
-      update({zones:data.zones.map(zone=>zone.state!==stateName?zone:{...zone,towns:zone.towns.map(town=>town.id===result.id?{...town,fee:result.fee,deliverable:result.deliverable}:town)} )});
-      setFeeDrafts(current=>{const next={...current};delete next[result.id];return next;});
-      notify("Delivery area saved");
-    }).finally(()=>setPending(null));
-  },[pending,saveArea.execute]);
-  const createState=async(event:FormEvent)=>{
+function DeliveryPage({
+  data,
+  update,
+  notify,
+}: {
+  data: AdminData;
+  update: (change: Partial<AdminData>) => void;
+  notify: (m: string) => void;
+}) {
+  const [state, setState] = useState("");
+  const [fee, setFee] = useState("");
+  const [feeDrafts, setFeeDrafts] = useState<Record<string, string>>({});
+  const [pending, setPending] = useState<{
+    id: string;
+    change: { fee?: number; deliverable?: boolean };
+  } | null>(null);
+  const addState = useRequest<{
+    state: string;
+    areas: {
+      id: string;
+      city: string;
+      stateOrTerritory: string;
+      name: string;
+      fee: number;
+      deliverable: boolean;
+    }[];
+  }>("/api/admin/delivery-areas/state", { immediate: false });
+  const saveArea = useRequest<{
+    id: string;
+    city: string;
+    stateOrTerritory: string;
+    name: string;
+    fee: number;
+    deliverable: boolean;
+  }>(`/api/admin/delivery-areas/${pending?.id ?? "none"}`, {
+    immediate: false,
+  });
+  useEffect(() => {
+    if (!pending) return;
+    void saveArea
+      .execute({ method: "PATCH", body: pending.change })
+      .then((result) => {
+        if (!result) {
+          notify(
+            saveArea.error?.message ?? "Could not update this delivery area",
+          );
+          return;
+        }
+        const stateName = result.stateOrTerritory || result.city;
+        update({
+          zones: data.zones.map((zone) =>
+            zone.state !== stateName
+              ? zone
+              : {
+                  ...zone,
+                  towns: zone.towns.map((town) =>
+                    town.id === result.id
+                      ? {
+                          ...town,
+                          fee: result.fee,
+                          deliverable: result.deliverable,
+                        }
+                      : town,
+                  ),
+                },
+          ),
+        });
+        setFeeDrafts((current) => {
+          const next = { ...current };
+          delete next[result.id];
+          return next;
+        });
+        notify("Delivery area saved");
+      })
+      .finally(() => setPending(null));
+  }, [pending, saveArea.execute]);
+  const createState = async (event: FormEvent) => {
     event.preventDefault();
-    const selected=nigeriaLocations.find(item=>item.state===state);
-    if(!selected){notify("Choose a state first");return;}
-    const result=await addState.execute({method:"POST",body:{state,fee:Number(fee),areas:selected.lgas}});
-    if(!result){notify(addState.error?.message??"Could not add this state");return;}
-    const towns=result.areas.map(area=>({id:area.id,name:area.name,deliverable:area.deliverable,fee:area.fee}));
-    const existing=data.zones.find(zone=>zone.state===result.state);
-    update({zones:existing?data.zones.map(zone=>zone.state===result.state?{...zone,towns}:zone):[...data.zones,{id:result.state,state:result.state,fee:null,towns}]});
-    setState("");setFee("");
+    const selected = nigeriaLocations.find((item) => item.state === state);
+    if (!selected) {
+      notify("Choose a state first");
+      return;
+    }
+    const result = await addState.execute({
+      method: "POST",
+      body: { state, fee: Number(fee), areas: selected.lgas },
+    });
+    if (!result) {
+      notify(addState.error?.message ?? "Could not add this state");
+      return;
+    }
+    const towns = result.areas.map((area) => ({
+      id: area.id,
+      name: area.name,
+      deliverable: area.deliverable,
+      fee: area.fee,
+    }));
+    const existing = data.zones.find((zone) => zone.state === result.state);
+    update({
+      zones: existing
+        ? data.zones.map((zone) =>
+            zone.state === result.state ? { ...zone, towns } : zone,
+          )
+        : [
+            ...data.zones,
+            { id: result.state, state: result.state, fee: null, towns },
+          ],
+    });
+    setState("");
+    setFee("");
     notify(`${result.state} added with ${towns.length} locations`);
   };
-  const saveFee=(area:{id?:string;fee?:number})=>{
-    if(!area.id)return;
-    const nextFee=Number(feeDrafts[area.id]??area.fee??0);
-    if(!Number.isFinite(nextFee)||nextFee<0){notify("Enter a valid delivery fee");return;}
-    if(nextFee===(area.fee??0))return;
-    setPending({id:area.id,change:{fee:nextFee}});
+  const saveFee = (area: { id?: string; fee?: number }) => {
+    if (!area.id) return;
+    const nextFee = Number(feeDrafts[area.id] ?? area.fee ?? 0);
+    if (!Number.isFinite(nextFee) || nextFee < 0) {
+      notify("Enter a valid delivery fee");
+      return;
+    }
+    if (nextFee === (area.fee ?? 0)) return;
+    setPending({ id: area.id, change: { fee: nextFee } });
   };
-  const remove=(areaId:string)=>setPending({id:areaId,change:{deliverable:false}});
-  const zones=[...data.zones].sort((a,b)=>a.state.localeCompare(b.state));
-  return <>
-    <PageHeader title="Delivery areas" subtitle="Add a state to load its LGAs with a default fee, then adjust and save fees for individual locations."/>
-    <Card className="mb-4 p-4 sm:p-5">
-      <h2 className="font-bold">Add a state</h2>
-      <form onSubmit={createState} className="mt-4 grid gap-3 sm:grid-cols-[minmax(220px,1fr)_180px_auto] sm:items-end">
-        <label className="text-sm font-semibold">State<select value={state} required disabled={addState.loading||saveArea.loading} onChange={event=>setState(event.target.value)} className="mt-2 h-11 w-full rounded-xl border border-[#dce4dd] bg-white px-3 text-sm"><option value="">Choose a state</option>{nigeriaLocations.map(item=><option key={item.state} value={item.state}>{item.state}</option>)}</select></label>
-        <label className="text-sm font-semibold">Default delivery fee (₦)<input type="number" min="0" step="1" value={fee} disabled={addState.loading||saveArea.loading} onChange={event=>setFee(event.target.value)} required className="mt-2 h-11 w-full rounded-xl border border-[#dce4dd] px-3 text-sm"/></label>
-        <Button type="submit" disabled={addState.loading||saveArea.loading||!state||fee===""}><Plus size={16}/>{addState.loading?"Adding locations…":"Add area"}</Button>
-      </form>
-      <p className="mt-2 text-xs text-[var(--muted)]">The default fee is applied to every LGA in the selected state. You can change and save each fee below.</p>
-      {addState.error&&<p role="alert" className="mt-3 text-sm text-red-700">{addState.error.message}</p>}
-    </Card>
-    {!zones.length?<Card><EmptyState icon={Truck} title="No delivery areas configured" detail="Choose a state and default fee to add its delivery locations."/></Card>:<div className="space-y-3">{zones.map(zone=><details key={zone.id??zone.state} className="delivery-state-card group overflow-hidden rounded-2xl border border-[var(--line)] bg-white"><summary className="flex cursor-pointer list-none items-center justify-between gap-3 p-4 font-bold marker:hidden sm:px-5"><span>{zone.state}</span><span className="flex items-center gap-3 text-xs font-medium text-[var(--muted)]"><span>{zone.towns.length} locations</span><ChevronDown size={17} className="transition-transform group-open:rotate-180"/></span></summary><div className="delivery-state-panel border-t border-[#edf1ed]"><div className="delivery-state-panel-inner">{zone.towns.map(area=><div key={area.id??area.name} className="flex flex-wrap items-center gap-3 border-b border-[#edf1ed] p-3 last:border-b-0 sm:px-5"><div className="min-w-0 flex-1"><p className="font-semibold">{area.name}</p><p className="text-xs text-[var(--muted)]">{area.deliverable?"Available":"Disabled"}</p></div><label className="text-xs font-semibold text-[var(--muted)]">Fee (₦)<input value={area.id?(feeDrafts[area.id]??String(area.fee??0)):String(area.fee??0)} onChange={event=>{if(area.id)setFeeDrafts(current=>({...current,[area.id!]:event.target.value}));}} type="number" min="0" step="1" disabled={!area.id||saveArea.loading||!area.deliverable} className="ml-2 h-10 w-32 rounded-lg border border-[#dce4dd] px-2 text-sm text-[var(--ink)] disabled:bg-[#f5f7f4]"/></label><Button type="button" variant="outline" disabled={!area.id||saveArea.loading||Number(feeDrafts[area.id??""]??area.fee??0)===(area.fee??0)} onClick={()=>saveFee(area)}>{saveArea.loading&&pending?.id===area.id?"Saving…":"Save"}</Button><label className="flex items-center gap-2 text-xs font-semibold"><input type="checkbox" checked={area.deliverable} disabled={saveArea.loading||!area.id} onChange={event=>{if(area.id)setPending({id:area.id,change:{deliverable:event.target.checked}});}} className="size-4 accent-[#07555a]"/>Available</label>{area.id&&<button type="button" disabled={saveArea.loading} onClick={()=>remove(area.id!)} aria-label={"Disable "+area.name} className="grid size-9 place-items-center rounded-lg text-[#89948e] hover:bg-[#f8e9ed] hover:text-[var(--rose)] disabled:opacity-50"><X size={16}/></button>}</div>)}</div></div></details>)}</div>}
-    <Card className="mt-4 p-4 sm:p-5"><h2 className="font-bold">Pickup</h2><p className="mt-1 text-sm text-[var(--muted)]">Shop pickup is available. Set the store address under Website information.</p><Link to="/website" className="mt-3 inline-flex text-xs font-bold text-[var(--teal)]">Update pickup details <ArrowRight size={14} className="ml-1"/></Link></Card>
-  </>;
-}function visibleAnnouncementLength(value:string){return value.replace(/\*\*|__/g,"").replace(/\*|_/g,"").length;}
-function formatAnnouncement(value:string){return value.split(/(\*\*[^*]+\*\*|\*[^*]+\*)/g).filter(Boolean).map((part,index)=>part.startsWith("**")&&part.endsWith("**")?<strong key={index}>{part.slice(2,-2)}</strong>:part.startsWith("*")&&part.endsWith("*")?<em key={index}>{part.slice(1,-1)}</em>:<span key={index}>{part}</span>);}
-function AnnouncementsPage({data,update,notify}:{data:AdminData;update:(change:Partial<AdminData>)=>void;notify:(m:string)=>void}){
-  const [editing,setEditing]=useState<string|null>(null);const [message,setMessage]=useState("");const [showForm,setShowForm]=useState(false);const textarea=useRef<HTMLTextAreaElement>(null);
-  const [pendingChange,setPendingChange]=useState<{id:string;kind:"toggle"|"remove";active?:boolean}|null>(null);
-  const createAnnouncement=useRequest<Announcement>("/api/admin/announcements",{immediate:false});
-  const editAnnouncement=useRequest<Announcement>(`/api/admin/announcements/${editing??pendingChange?.id??"none"}`,{immediate:false});
-  useEffect(()=>{if(!pendingChange)return;const operation=pendingChange.kind==="toggle"?editAnnouncement.execute({method:"PATCH",body:{active:pendingChange.active}}):editAnnouncement.execute({method:"DELETE"});void operation.then(result=>{if(!result){notify(editAnnouncement.error?.message??"Could not update this announcement");setPendingChange(null);return;}update({announcements:pendingChange.kind==="remove"?data.announcements.filter(item=>item.id!==pendingChange.id):data.announcements.map(item=>item.id===pendingChange.id?{...item,active:pendingChange.active!}:item)});notify(pendingChange.kind==="remove"?"Announcement removed":"Announcement visibility updated");setPendingChange(null);});},[pendingChange,editAnnouncement.execute]);
-  const reset=()=>{setEditing(null);setMessage("");setShowForm(false);};
-  const startEdit=(announcement?:Announcement)=>{setEditing(announcement?.id??null);setMessage(announcement?.message??"");setShowForm(true);};
-  const insertFormat=(marker:"**"|"*")=>{const input=textarea.current;if(!input)return;const start=input.selectionStart,end=input.selectionEnd;const selected=message.slice(start,end)|| (marker==="**"?"bold text":"italic text");const next=`${message.slice(0,start)}${marker}${selected}${marker}${message.slice(end)}`;if(visibleAnnouncementLength(next)>ANNOUNCEMENT_LIMIT){notify(`Announcements can be up to ${ANNOUNCEMENT_LIMIT} characters`);return;}setMessage(next);requestAnimationFrame(()=>{input.focus();const selectionStart=start+marker.length;input.setSelectionRange(selectionStart,selectionStart+selected.length);});};
-  const save=async(event:FormEvent)=>{event.preventDefault();const clean=message.trim();if(!clean||visibleAnnouncementLength(clean)>ANNOUNCEMENT_LIMIT)return;const result=editing?await editAnnouncement.execute({method:"PATCH",body:{message:clean}}):await createAnnouncement.execute({method:"POST",body:{message:clean,active:true}});if(!result){notify((editing?editAnnouncement.error:createAnnouncement.error)?.message??"Could not save this announcement");return;}const announcement={...result,message:clean};update({announcements:editing?data.announcements.map(item=>item.id===editing?announcement:item):[announcement,...data.announcements]});notify(editing?"Announcement updated":"Announcement added");reset();};
-  const updateOne=(id:string,change:Partial<Announcement>)=>setPendingChange({id,kind:"toggle",active:change.active});
-  return <><PageHeader title="Announcements" subtitle="Manage the short messages shown in the announcement bar on the customer website." action={<Button onClick={()=>startEdit()}><Plus size={16}/>Add announcement</Button>}/>
-    {showForm&&<Card className="mb-4 max-w-3xl p-4 sm:p-5"><form onSubmit={save}><div className="flex items-center justify-between gap-3"><div><h2 className="font-bold">{editing?"Edit announcement":"New announcement"}</h2><p className="mt-1 text-xs text-[var(--muted)]">Keep it short so it fits across phone screens.</p></div><Pill tone={visibleAnnouncementLength(message)>ANNOUNCEMENT_LIMIT?"rose":"neutral"}>{visibleAnnouncementLength(message)}/{ANNOUNCEMENT_LIMIT}</Pill></div><div className="mt-4 flex items-center gap-1 rounded-t-xl border border-b-0 border-[#dce4dd] bg-[#f8faf7] p-1.5"><button type="button" onClick={()=>insertFormat("**")} title="Bold selected text" aria-label="Bold selected text" className="grid size-9 place-items-center rounded-lg font-serif font-bold hover:bg-white">B</button><button type="button" onClick={()=>insertFormat("*")} title="Italic selected text" aria-label="Italic selected text" className="grid size-9 place-items-center rounded-lg font-serif italic hover:bg-white">I</button><span className="ml-2 text-xs text-[var(--muted)]">Select text, then apply formatting.</span></div><textarea ref={textarea} value={message} onChange={event=>{const value=event.target.value;if(visibleAnnouncementLength(value)<=ANNOUNCEMENT_LIMIT)setMessage(value);}} placeholder="e.g. Same-day delivery in Lagos & Abuja" rows={3} className="w-full resize-y rounded-b-xl border border-[#dce4dd] px-3 py-2.5 text-sm outline-none focus:border-[#579289] focus:ring-4 focus:ring-[#e2efeb]"/><div className="mt-3 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"><div className="min-h-8 flex-1 rounded-lg bg-[#f4f7f3] px-3 py-2 text-sm" aria-label="Announcement preview">{message?formatAnnouncement(message):<span className="text-[var(--muted)]">Your message preview</span>}</div><div className="flex justify-end gap-2"><Button type="button" variant="outline" onClick={reset}>Cancel</Button><Button type="submit" disabled={!message.trim()||visibleAnnouncementLength(message)>ANNOUNCEMENT_LIMIT||createAnnouncement.loading||editAnnouncement.loading}>{createAnnouncement.loading||editAnnouncement.loading?"Saving…":editing?"Save changes":"Add announcement"}</Button></div></div></form></Card>}
-    <div className="grid max-w-3xl gap-3">{data.announcements.map((item)=><Card key={item.id} className="p-4 sm:p-5"><div className="flex items-start gap-3"><span className="grid size-9 shrink-0 place-items-center rounded-xl bg-[#edf3ee] text-[var(--teal)]"><MessageCircle size={17}/></span><div className="min-w-0 flex-1"><p className="text-sm leading-6">{formatAnnouncement(item.message)}</p><p className="mt-1 text-xs text-[var(--muted)]">{visibleAnnouncementLength(item.message)} of {ANNOUNCEMENT_LIMIT} characters</p></div><button type="button" disabled={editAnnouncement.loading||createAnnouncement.loading} onClick={()=>updateOne(item.id,{active:!item.active})} className={`rounded-full px-3 py-1.5 text-xs font-bold ${item.active?"bg-[#e8f3e9] text-[#397343]":"bg-[#f0f3ef] text-[#687772]"}`}>{item.active?"Shown":"Hidden"}</button></div><div className="mt-3 flex justify-end gap-2 border-t border-[#edf1ed] pt-3"><Button variant="quiet" disabled={editAnnouncement.loading||createAnnouncement.loading} onClick={()=>startEdit(item)}><Pencil size={14}/>Edit</Button><Button variant="quiet" disabled={editAnnouncement.loading||createAnnouncement.loading} onClick={()=>setPendingChange({id:item.id,kind:"remove"})}><X size={14}/>Remove</Button></div></Card>)}{!data.announcements.length&&<Card><EmptyState icon={MessageCircle} title="No announcements yet" detail="Add a short message to show in the announcement bar." action={<Button onClick={()=>startEdit()}><Plus size={15}/>Add announcement</Button>}/></Card>}</div>
-    <p className="mt-4 max-w-3xl text-xs leading-5 text-[var(--muted)]">Formatting uses the B and I buttons. Hidden messages are saved but won’t appear in the announcement bar.</p>
-  </>;
+  const remove = (areaId: string) =>
+    setPending({ id: areaId, change: { deliverable: false } });
+  const zones = [...data.zones].sort((a, b) => a.state.localeCompare(b.state));
+  return (
+    <>
+      <PageHeader
+        title="Delivery areas"
+        subtitle="Add a state to load its LGAs with a default fee, then adjust and save fees for individual locations."
+      />
+      <Card className="mb-4 p-4 sm:p-5">
+        <h2 className="font-bold">Add a state</h2>
+        <form
+          onSubmit={createState}
+          className="mt-4 grid gap-3 sm:grid-cols-[minmax(220px,1fr)_180px_auto] sm:items-end"
+        >
+          <label className="text-sm font-semibold">
+            State
+            <select
+              value={state}
+              required
+              disabled={addState.loading || saveArea.loading}
+              onChange={(event) => setState(event.target.value)}
+              className="mt-2 h-11 w-full rounded-xl border border-[#dce4dd] bg-white px-3 text-sm"
+            >
+              <option value="">Choose a state</option>
+              {nigeriaLocations.map((item) => (
+                <option key={item.state} value={item.state}>
+                  {item.state}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="text-sm font-semibold">
+            Default delivery fee (₦)
+            <input
+              type="number"
+              min="0"
+              step="1"
+              value={fee}
+              disabled={addState.loading || saveArea.loading}
+              onChange={(event) => setFee(event.target.value)}
+              required
+              className="mt-2 h-11 w-full rounded-xl border border-[#dce4dd] px-3 text-sm"
+            />
+          </label>
+          <Button
+            type="submit"
+            disabled={
+              addState.loading || saveArea.loading || !state || fee === ""
+            }
+          >
+            <Plus size={16} />
+            {addState.loading ? "Adding locations…" : "Add area"}
+          </Button>
+        </form>
+        <p className="mt-2 text-xs text-[var(--muted)]">
+          The default fee is applied to every LGA in the selected state. You can
+          change and save each fee below.
+        </p>
+        {addState.error && (
+          <p role="alert" className="mt-3 text-sm text-red-700">
+            {addState.error.message}
+          </p>
+        )}
+      </Card>
+      {!zones.length ? (
+        <Card>
+          <EmptyState
+            icon={Truck}
+            title="No delivery areas configured"
+            detail="Choose a state and default fee to add its delivery locations."
+          />
+        </Card>
+      ) : (
+        <div className="space-y-3">
+          {zones.map((zone) => (
+            <details
+              key={zone.id ?? zone.state}
+              className="delivery-state-card group overflow-hidden rounded-2xl border border-[var(--line)] bg-white"
+            >
+              <summary className="flex cursor-pointer list-none items-center justify-between gap-3 p-4 font-bold marker:hidden sm:px-5">
+                <span>{zone.state}</span>
+                <span className="flex items-center gap-3 text-xs font-medium text-[var(--muted)]">
+                  <span>{zone.towns.length} locations</span>
+                  <ChevronDown
+                    size={17}
+                    className="transition-transform group-open:rotate-180"
+                  />
+                </span>
+              </summary>
+              <div className="delivery-state-panel border-t border-[#edf1ed]">
+                <div className="delivery-state-panel-inner">
+                  {zone.towns.map((area) => (
+                    <div
+                      key={area.id ?? area.name}
+                      className="flex flex-wrap items-center gap-3 border-b border-[#edf1ed] p-3 last:border-b-0 sm:px-5"
+                    >
+                      <div className="min-w-0 flex-1">
+                        <p className="font-semibold">{area.name}</p>
+                        <p className="text-xs text-[var(--muted)]">
+                          {area.deliverable ? "Available" : "Disabled"}
+                        </p>
+                      </div>
+                      <label className="text-xs font-semibold text-[var(--muted)]">
+                        Fee (₦)
+                        <input
+                          value={
+                            area.id
+                              ? (feeDrafts[area.id] ?? String(area.fee ?? 0))
+                              : String(area.fee ?? 0)
+                          }
+                          onChange={(event) => {
+                            if (area.id)
+                              setFeeDrafts((current) => ({
+                                ...current,
+                                [area.id!]: event.target.value,
+                              }));
+                          }}
+                          type="number"
+                          min="0"
+                          step="1"
+                          disabled={
+                            !area.id || saveArea.loading || !area.deliverable
+                          }
+                          className="ml-2 h-10 w-32 rounded-lg border border-[#dce4dd] px-2 text-sm text-[var(--ink)] disabled:bg-[#f5f7f4]"
+                        />
+                      </label>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        disabled={
+                          !area.id ||
+                          saveArea.loading ||
+                          Number(feeDrafts[area.id ?? ""] ?? area.fee ?? 0) ===
+                            (area.fee ?? 0)
+                        }
+                        onClick={() => saveFee(area)}
+                      >
+                        {saveArea.loading && pending?.id === area.id
+                          ? "Saving…"
+                          : "Save"}
+                      </Button>
+                      <label className="flex items-center gap-2 text-xs font-semibold">
+                        <input
+                          type="checkbox"
+                          checked={area.deliverable}
+                          disabled={saveArea.loading || !area.id}
+                          onChange={(event) => {
+                            if (area.id)
+                              setPending({
+                                id: area.id,
+                                change: { deliverable: event.target.checked },
+                              });
+                          }}
+                          className="size-4 accent-[#07555a]"
+                        />
+                        Available
+                      </label>
+                      {area.id && (
+                        <button
+                          type="button"
+                          disabled={saveArea.loading}
+                          onClick={() => remove(area.id!)}
+                          aria-label={"Disable " + area.name}
+                          className="grid size-9 place-items-center rounded-lg text-[#89948e] hover:bg-[#f8e9ed] hover:text-[var(--rose)] disabled:opacity-50"
+                        >
+                          <X size={16} />
+                        </button>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </details>
+          ))}
+        </div>
+      )}
+      <Card className="mt-4 p-4 sm:p-5">
+        <h2 className="font-bold">Pickup</h2>
+        <p className="mt-1 text-sm text-[var(--muted)]">
+          Shop pickup is available. Set the store address under Website
+          information.
+        </p>
+        <Link
+          to="/website"
+          className="mt-3 inline-flex text-xs font-bold text-[var(--teal)]"
+        >
+          Update pickup details <ArrowRight size={14} className="ml-1" />
+        </Link>
+      </Card>
+    </>
+  );
+}
+function visibleAnnouncementLength(value: string) {
+  return value.replace(/\*\*|__/g, "").replace(/\*|_/g, "").length;
+}
+function formatAnnouncement(value: string) {
+  return value
+    .split(/(\*\*[^*]+\*\*|\*[^*]+\*)/g)
+    .filter(Boolean)
+    .map((part, index) =>
+      part.startsWith("**") && part.endsWith("**") ? (
+        <strong key={index}>{part.slice(2, -2)}</strong>
+      ) : part.startsWith("*") && part.endsWith("*") ? (
+        <em key={index}>{part.slice(1, -1)}</em>
+      ) : (
+        <span key={index}>{part}</span>
+      ),
+    );
+}
+function AnnouncementsPage({
+  data,
+  update,
+  notify,
+}: {
+  data: AdminData;
+  update: (change: Partial<AdminData>) => void;
+  notify: (m: string) => void;
+}) {
+  const [editing, setEditing] = useState<string | null>(null);
+  const [message, setMessage] = useState("");
+  const [showForm, setShowForm] = useState(false);
+  const textarea = useRef<HTMLTextAreaElement>(null);
+  const [pendingChange, setPendingChange] = useState<{
+    id: string;
+    kind: "toggle" | "remove";
+    active?: boolean;
+  } | null>(null);
+  const createAnnouncement = useRequest<Announcement>(
+    "/api/admin/announcements",
+    { immediate: false },
+  );
+  const editAnnouncement = useRequest<Announcement>(
+    `/api/admin/announcements/${editing ?? pendingChange?.id ?? "none"}`,
+    { immediate: false },
+  );
+  useEffect(() => {
+    if (!pendingChange) return;
+    const operation =
+      pendingChange.kind === "toggle"
+        ? editAnnouncement.execute({
+            method: "PATCH",
+            body: { active: pendingChange.active },
+          })
+        : editAnnouncement.execute({ method: "DELETE" });
+    void operation.then((result) => {
+      if (!result) {
+        notify(
+          editAnnouncement.error?.message ??
+            "Could not update this announcement",
+        );
+        setPendingChange(null);
+        return;
+      }
+      update({
+        announcements:
+          pendingChange.kind === "remove"
+            ? data.announcements.filter((item) => item.id !== pendingChange.id)
+            : data.announcements.map((item) =>
+                item.id === pendingChange.id
+                  ? { ...item, active: pendingChange.active! }
+                  : item,
+              ),
+      });
+      notify(
+        pendingChange.kind === "remove"
+          ? "Announcement removed"
+          : "Announcement visibility updated",
+      );
+      setPendingChange(null);
+    });
+  }, [pendingChange, editAnnouncement.execute]);
+  const reset = () => {
+    setEditing(null);
+    setMessage("");
+    setShowForm(false);
+  };
+  const startEdit = (announcement?: Announcement) => {
+    setEditing(announcement?.id ?? null);
+    setMessage(announcement?.message ?? "");
+    setShowForm(true);
+  };
+  const insertFormat = (marker: "**" | "*") => {
+    const input = textarea.current;
+    if (!input) return;
+    const start = input.selectionStart,
+      end = input.selectionEnd;
+    const selected =
+      message.slice(start, end) ||
+      (marker === "**" ? "bold text" : "italic text");
+    const next = `${message.slice(0, start)}${marker}${selected}${marker}${message.slice(end)}`;
+    if (visibleAnnouncementLength(next) > ANNOUNCEMENT_LIMIT) {
+      notify(`Announcements can be up to ${ANNOUNCEMENT_LIMIT} characters`);
+      return;
+    }
+    setMessage(next);
+    requestAnimationFrame(() => {
+      input.focus();
+      const selectionStart = start + marker.length;
+      input.setSelectionRange(selectionStart, selectionStart + selected.length);
+    });
+  };
+  const save = async (event: FormEvent) => {
+    event.preventDefault();
+    const clean = message.trim();
+    if (!clean || visibleAnnouncementLength(clean) > ANNOUNCEMENT_LIMIT) return;
+    const result = editing
+      ? await editAnnouncement.execute({
+          method: "PATCH",
+          body: { message: clean },
+        })
+      : await createAnnouncement.execute({
+          method: "POST",
+          body: { message: clean, active: true },
+        });
+    if (!result) {
+      notify(
+        (editing ? editAnnouncement.error : createAnnouncement.error)
+          ?.message ?? "Could not save this announcement",
+      );
+      return;
+    }
+    const announcement = { ...result, message: clean };
+    update({
+      announcements: editing
+        ? data.announcements.map((item) =>
+            item.id === editing ? announcement : item,
+          )
+        : [announcement, ...data.announcements],
+    });
+    notify(editing ? "Announcement updated" : "Announcement added");
+    reset();
+  };
+  const updateOne = (id: string, change: Partial<Announcement>) =>
+    setPendingChange({ id, kind: "toggle", active: change.active });
+  return (
+    <>
+      <PageHeader
+        title="Announcements"
+        subtitle="Manage the short messages shown in the announcement bar on the customer website."
+        action={
+          <Button onClick={() => startEdit()}>
+            <Plus size={16} />
+            Add announcement
+          </Button>
+        }
+      />
+      {showForm && (
+        <Card className="mb-4 max-w-3xl p-4 sm:p-5">
+          <form onSubmit={save}>
+            <div className="flex items-center justify-between gap-3">
+              <div>
+                <h2 className="font-bold">
+                  {editing ? "Edit announcement" : "New announcement"}
+                </h2>
+                <p className="mt-1 text-xs text-[var(--muted)]">
+                  Keep it short so it fits across phone screens.
+                </p>
+              </div>
+              <Pill
+                tone={
+                  visibleAnnouncementLength(message) > ANNOUNCEMENT_LIMIT
+                    ? "rose"
+                    : "neutral"
+                }
+              >
+                {visibleAnnouncementLength(message)}/{ANNOUNCEMENT_LIMIT}
+              </Pill>
+            </div>
+            <div className="mt-4 flex items-center gap-1 rounded-t-xl border border-b-0 border-[#dce4dd] bg-[#f8faf7] p-1.5">
+              <button
+                type="button"
+                onClick={() => insertFormat("**")}
+                title="Bold selected text"
+                aria-label="Bold selected text"
+                className="grid size-9 place-items-center rounded-lg font-serif font-bold hover:bg-white"
+              >
+                B
+              </button>
+              <button
+                type="button"
+                onClick={() => insertFormat("*")}
+                title="Italic selected text"
+                aria-label="Italic selected text"
+                className="grid size-9 place-items-center rounded-lg font-serif italic hover:bg-white"
+              >
+                I
+              </button>
+              <span className="ml-2 text-xs text-[var(--muted)]">
+                Select text, then apply formatting.
+              </span>
+            </div>
+            <textarea
+              ref={textarea}
+              value={message}
+              onChange={(event) => {
+                const value = event.target.value;
+                if (visibleAnnouncementLength(value) <= ANNOUNCEMENT_LIMIT)
+                  setMessage(value);
+              }}
+              placeholder="e.g. Same-day delivery in Lagos & Abuja"
+              rows={3}
+              className="w-full resize-y rounded-b-xl border border-[#dce4dd] px-3 py-2.5 text-sm outline-none focus:border-[#579289] focus:ring-4 focus:ring-[#e2efeb]"
+            />
+            <div className="mt-3 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+              <div
+                className="min-h-8 flex-1 rounded-lg bg-[#f4f7f3] px-3 py-2 text-sm"
+                aria-label="Announcement preview"
+              >
+                {message ? (
+                  formatAnnouncement(message)
+                ) : (
+                  <span className="text-[var(--muted)]">
+                    Your message preview
+                  </span>
+                )}
+              </div>
+              <div className="flex justify-end gap-2">
+                <Button type="button" variant="outline" onClick={reset}>
+                  Cancel
+                </Button>
+                <Button
+                  type="submit"
+                  disabled={
+                    !message.trim() ||
+                    visibleAnnouncementLength(message) > ANNOUNCEMENT_LIMIT ||
+                    createAnnouncement.loading ||
+                    editAnnouncement.loading
+                  }
+                >
+                  {createAnnouncement.loading || editAnnouncement.loading
+                    ? "Saving…"
+                    : editing
+                      ? "Save changes"
+                      : "Add announcement"}
+                </Button>
+              </div>
+            </div>
+          </form>
+        </Card>
+      )}
+      <div className="grid max-w-3xl gap-3">
+        {data.announcements.map((item) => (
+          <Card key={item.id} className="p-4 sm:p-5">
+            <div className="flex items-start gap-3">
+              <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-[#edf3ee] text-[var(--teal)]">
+                <MessageCircle size={17} />
+              </span>
+              <div className="min-w-0 flex-1">
+                <p className="text-sm leading-6">
+                  {formatAnnouncement(item.message)}
+                </p>
+                <p className="mt-1 text-xs text-[var(--muted)]">
+                  {visibleAnnouncementLength(item.message)} of{" "}
+                  {ANNOUNCEMENT_LIMIT} characters
+                </p>
+              </div>
+              <button
+                type="button"
+                disabled={
+                  editAnnouncement.loading || createAnnouncement.loading
+                }
+                onClick={() => updateOne(item.id, { active: !item.active })}
+                className={`rounded-full px-3 py-1.5 text-xs font-bold ${item.active ? "bg-[#e8f3e9] text-[#397343]" : "bg-[#f0f3ef] text-[#687772]"}`}
+              >
+                {item.active ? "Shown" : "Hidden"}
+              </button>
+            </div>
+            <div className="mt-3 flex justify-end gap-2 border-t border-[#edf1ed] pt-3">
+              <Button
+                variant="quiet"
+                disabled={
+                  editAnnouncement.loading || createAnnouncement.loading
+                }
+                onClick={() => startEdit(item)}
+              >
+                <Pencil size={14} />
+                Edit
+              </Button>
+              <Button
+                variant="quiet"
+                disabled={
+                  editAnnouncement.loading || createAnnouncement.loading
+                }
+                onClick={() =>
+                  setPendingChange({ id: item.id, kind: "remove" })
+                }
+              >
+                <X size={14} />
+                Remove
+              </Button>
+            </div>
+          </Card>
+        ))}
+        {!data.announcements.length && (
+          <Card>
+            <EmptyState
+              icon={MessageCircle}
+              title="No announcements yet"
+              detail="Add a short message to show in the announcement bar."
+              action={
+                <Button onClick={() => startEdit()}>
+                  <Plus size={15} />
+                  Add announcement
+                </Button>
+              }
+            />
+          </Card>
+        )}
+      </div>
+      <p className="mt-4 max-w-3xl text-xs leading-5 text-[var(--muted)]">
+        Formatting uses the B and I buttons. Hidden messages are saved but won’t
+        appear in the announcement bar.
+      </p>
+    </>
+  );
 }
 
 function PromotionsPage({
@@ -3541,18 +4658,52 @@ function PromotionsPage({
   notify: (m: string) => void;
 }) {
   const [open, setOpen] = useState(false);
-  const [pendingPromotion, setPendingPromotion] = useState<{ id: string; kind: "toggle" | "remove"; active?: boolean } | null>(null);
-  const createPromotion = useRequest<{ id: string }>("/api/admin/promotions", { immediate: false });
-  const updatePromotion = useRequest<{ id: string }>(`/api/admin/promotions/${pendingPromotion?.id ?? "none"}`, { immediate: false });
+  const [pendingPromotion, setPendingPromotion] = useState<{
+    id: string;
+    kind: "toggle" | "remove";
+    active?: boolean;
+  } | null>(null);
+  const createPromotion = useRequest<{ id: string }>("/api/admin/promotions", {
+    immediate: false,
+  });
+  const updatePromotion = useRequest<{ id: string }>(
+    `/api/admin/promotions/${pendingPromotion?.id ?? "none"}`,
+    { immediate: false },
+  );
   useEffect(() => {
     if (!pendingPromotion) return;
-    const operation = pendingPromotion.kind === "toggle"
-      ? updatePromotion.execute({ method: "PATCH", body: { active: pendingPromotion.active } })
-      : updatePromotion.execute({ method: "DELETE" });
+    const operation =
+      pendingPromotion.kind === "toggle"
+        ? updatePromotion.execute({
+            method: "PATCH",
+            body: { active: pendingPromotion.active },
+          })
+        : updatePromotion.execute({ method: "DELETE" });
     void operation.then((result) => {
-      if (!result) { notify(updatePromotion.error?.message ?? "Could not update this promotion"); setPendingPromotion(null); return; }
-      update({ promotions: pendingPromotion.kind === "remove" ? data.promotions.filter((item) => item.id !== pendingPromotion.id) : data.promotions.map((item) => item.id === pendingPromotion.id ? { ...item, active: pendingPromotion.active! } : item) });
-      notify(pendingPromotion.kind === "remove" ? "Promotion removed" : pendingPromotion.active ? "Promotion resumed" : "Promotion paused");
+      if (!result) {
+        notify(
+          updatePromotion.error?.message ?? "Could not update this promotion",
+        );
+        setPendingPromotion(null);
+        return;
+      }
+      update({
+        promotions:
+          pendingPromotion.kind === "remove"
+            ? data.promotions.filter((item) => item.id !== pendingPromotion.id)
+            : data.promotions.map((item) =>
+                item.id === pendingPromotion.id
+                  ? { ...item, active: pendingPromotion.active! }
+                  : item,
+              ),
+      });
+      notify(
+        pendingPromotion.kind === "remove"
+          ? "Promotion removed"
+          : pendingPromotion.active
+            ? "Promotion resumed"
+            : "Promotion paused",
+      );
       setPendingPromotion(null);
     });
   }, [pendingPromotion, updatePromotion.execute]);
@@ -3569,12 +4720,36 @@ function PromotionsPage({
   const save = async (e: FormEvent) => {
     e.preventDefault();
     const product = data.products.find((item) => item.id === form.product);
-    if (!product) { notify("Choose a product for this promotion"); return; }
-    const created = await createPromotion.execute({ method: "POST", body: { name: form.name, type: form.type, amount: form.amount, starts: form.starts, ends: form.ends, productId: product.id } });
-    if (!created) { notify(createPromotion.error?.message ?? "Could not create this promotion"); return; }
+    if (!product) {
+      notify("Choose a product for this promotion");
+      return;
+    }
+    const created = await createPromotion.execute({
+      method: "POST",
+      body: {
+        name: form.name,
+        type: form.type,
+        amount: form.amount,
+        starts: form.starts,
+        ends: form.ends,
+        productId: product.id,
+      },
+    });
+    if (!created) {
+      notify(
+        createPromotion.error?.message ?? "Could not create this promotion",
+      );
+      return;
+    }
     update({
       promotions: [
-        { ...form, id: created.id, product: product.name, productId: product.id, active: true },
+        {
+          ...form,
+          id: created.id,
+          product: product.name,
+          productId: product.id,
+          active: true,
+        },
         ...data.promotions,
       ],
     });
@@ -3657,7 +4832,11 @@ function PromotionsPage({
                   type="button"
                   disabled={updatePromotion.loading}
                   onClick={() => {
-                    setPendingPromotion({ id: p.id, kind: "toggle", active: !p.active });
+                    setPendingPromotion({
+                      id: p.id,
+                      kind: "toggle",
+                      active: !p.active,
+                    });
                   }}
                   className={`rounded-full px-3 py-1.5 text-[11px] font-bold ${p.active ? "bg-[#e8f3e9] text-[#397343]" : "bg-[#f0f3ef] text-[#687772]"}`}
                 >
@@ -3738,7 +4917,9 @@ function PromotionsPage({
               >
                 <option value="">Choose a product</option>
                 {data.products.map((p) => (
-                  <option key={p.id} value={p.id}>{p.name}</option>
+                  <option key={p.id} value={p.id}>
+                    {p.name}
+                  </option>
                 ))}
               </select>
             </FormField>
@@ -3767,7 +4948,12 @@ function PromotionsPage({
               <Button variant="outline" onClick={() => setOpen(false)}>
                 Cancel
               </Button>
-      <Button type="submit" disabled={createPromotion.loading || updatePromotion.loading}>{createPromotion.loading ? "Saving…" : "Save promotion"}</Button>
+              <Button
+                type="submit"
+                disabled={createPromotion.loading || updatePromotion.loading}
+              >
+                {createPromotion.loading ? "Saving…" : "Save promotion"}
+              </Button>
             </div>
           </form>
         </Modal>
@@ -3787,17 +4973,50 @@ function ReviewsPage({
 }) {
   const [tab, setTab] = useState("Pending");
   const [open, setOpen] = useState(false);
-  const [pendingReview, setPendingReview] = useState<{ id: string; status: Review["status"] } | null>(null);
-  const moderationRequest = useRequest<unknown>(`/api/admin/reviews/${pendingReview?.id ?? "none"}/moderation`, { immediate: false });
-  const testimonialRequest = useRequest<{ id: string }>("/api/admin/reviews/testimonials", { immediate: false });
+  const [pendingReview, setPendingReview] = useState<{
+    id: string;
+    status: Review["status"];
+  } | null>(null);
+  const moderationRequest = useRequest<unknown>(
+    `/api/admin/reviews/${pendingReview?.id ?? "none"}/moderation`,
+    { immediate: false },
+  );
+  const testimonialRequest = useRequest<{ id: string }>(
+    "/api/admin/reviews/testimonials",
+    { immediate: false },
+  );
   useEffect(() => {
     if (!pendingReview) return;
-    void moderationRequest.execute({ method: "PATCH", body: { status: pendingReview.status === "Published" ? "published" : "declined" } }).then((result) => {
-      if (!result) { notify(moderationRequest.error?.message ?? "Could not update the review"); setPendingReview(null); return; }
-      update({ reviews: data.reviews.map((review) => review.id === pendingReview.id ? { ...review, status: pendingReview.status } : review) });
-      notify(pendingReview.status === "Published" ? "Review approved and published" : "Review declined");
-      setPendingReview(null);
-    });
+    void moderationRequest
+      .execute({
+        method: "PATCH",
+        body: {
+          status:
+            pendingReview.status === "Published" ? "published" : "declined",
+        },
+      })
+      .then((result) => {
+        if (!result) {
+          notify(
+            moderationRequest.error?.message ?? "Could not update the review",
+          );
+          setPendingReview(null);
+          return;
+        }
+        update({
+          reviews: data.reviews.map((review) =>
+            review.id === pendingReview.id
+              ? { ...review, status: pendingReview.status }
+              : review,
+          ),
+        });
+        notify(
+          pendingReview.status === "Published"
+            ? "Review approved and published"
+            : "Review declined",
+        );
+        setPendingReview(null);
+      });
   }, [pendingReview, moderationRequest.execute]);
   const [form, setForm] = useState({
     name: "",
@@ -3806,7 +5025,8 @@ function ReviewsPage({
     text: "",
   });
   const reviews = data.reviews.filter((r) => tab === "All" || r.status === tab);
-  const moderate = (id: string, status: Review["status"]) => setPendingReview({ id, status });
+  const moderate = (id: string, status: Review["status"]) =>
+    setPendingReview({ id, status });
   return (
     <>
       <PageHeader
@@ -3880,7 +5100,10 @@ function ReviewsPage({
                 >
                   Decline
                 </Button>
-                <Button disabled={moderationRequest.loading} onClick={() => moderate(r.id, "Published")}>
+                <Button
+                  disabled={moderationRequest.loading}
+                  onClick={() => moderate(r.id, "Published")}
+                >
                   <Check size={15} />
                   Approve review
                 </Button>
@@ -3930,8 +5153,22 @@ function ReviewsPage({
           <form
             onSubmit={async (e) => {
               e.preventDefault();
-              const created = await testimonialRequest.execute({ method: "POST", body: { authorName: form.name, productNameSnapshot: form.product || undefined, rating: form.rating, text: form.text } });
-              if (!created) { notify(testimonialRequest.error?.message ?? "Could not add this testimonial"); return; }
+              const created = await testimonialRequest.execute({
+                method: "POST",
+                body: {
+                  authorName: form.name,
+                  productNameSnapshot: form.product || undefined,
+                  rating: form.rating,
+                  text: form.text,
+                },
+              });
+              if (!created) {
+                notify(
+                  testimonialRequest.error?.message ??
+                    "Could not add this testimonial",
+                );
+                return;
+              }
               update({
                 reviews: [
                   {
@@ -3994,7 +5231,9 @@ function ReviewsPage({
               <Button variant="outline" onClick={() => setOpen(false)}>
                 Cancel
               </Button>
-              <Button type="submit" disabled={testimonialRequest.loading}>{testimonialRequest.loading ? "Adding…" : "Add testimonial"}</Button>
+              <Button type="submit" disabled={testimonialRequest.loading}>
+                {testimonialRequest.loading ? "Adding…" : "Add testimonial"}
+              </Button>
             </div>
           </form>
         </Modal>
@@ -4014,12 +5253,19 @@ function WebsitePage({
 }) {
   const [form, setForm] = useState(data.settings);
   const [saved, setSaved] = useState(false);
-  const settingsRequest = useRequest<unknown>("/api/admin/store-settings", { immediate: false });
+  const settingsRequest = useRequest<unknown>("/api/admin/store-settings", {
+    immediate: false,
+  });
   useEffect(() => setForm(data.settings), [data.settings]);
   const save = async (e: FormEvent) => {
     e.preventDefault();
     const result = await settingsRequest.execute({ method: "PUT", body: form });
-    if (!result) { notify(settingsRequest.error?.message ?? "Could not save website information"); return; }
+    if (!result) {
+      notify(
+        settingsRequest.error?.message ?? "Could not save website information",
+      );
+      return;
+    }
     update({ settings: form });
     notify("Website information saved");
     setSaved(true);
@@ -4137,7 +5383,11 @@ function WebsitePage({
           <div className="flex justify-end">
             <Button type="submit" disabled={settingsRequest.loading}>
               <Check size={15} />
-              {settingsRequest.loading ? "Saving…" : saved ? "Saved" : "Save website information"}
+              {settingsRequest.loading
+                ? "Saving…"
+                : saved
+                  ? "Saved"
+                  : "Save website information"}
             </Button>
           </div>
         </div>
@@ -4149,8 +5399,8 @@ function WebsitePage({
             </div>
             <p className="mt-2 text-sm leading-6 text-[var(--muted)]">
               Delivery is available in states and areas enabled by the team,
-              with fees set per location. Same-day delivery is available during shop hours,
-              9am–7pm. Shop pickup is available.
+              with fees set per location. Same-day delivery is available during
+              shop hours, 9am–7pm. Shop pickup is available.
             </p>
             <Link
               to="/delivery"
@@ -4202,17 +5452,55 @@ function StaffPage({
   notify: (m: string) => void;
 }) {
   const staff = data.staff;
-  const [pendingStaff, setPendingStaff] = useState<{ id: string; status: "active" | "disabled" } | null>(null);
-  const staffStatusRequest = useRequest<{ id: string; name: string; email: string; status: "active" | "disabled" }>(`/api/admin/staff/${pendingStaff?.id ?? "none"}/status`, { immediate: false });
-  const inviteRequest = useRequest<{ id: string; name: string; email: string; emailSent: boolean; setupUrl?: string }>("/api/admin/staff/invitations", { immediate: false });
+  const [pendingStaff, setPendingStaff] = useState<{
+    id: string;
+    status: "active" | "disabled";
+  } | null>(null);
+  const staffStatusRequest = useRequest<{
+    id: string;
+    name: string;
+    email: string;
+    status: "active" | "disabled";
+  }>(`/api/admin/staff/${pendingStaff?.id ?? "none"}/status`, {
+    immediate: false,
+  });
+  const inviteRequest = useRequest<{
+    id: string;
+    name: string;
+    email: string;
+    emailSent: boolean;
+    setupUrl?: string;
+  }>("/api/admin/staff/invitations", { immediate: false });
   useEffect(() => {
     if (!pendingStaff) return;
-    void staffStatusRequest.execute({ method: "PATCH", body: { status: pendingStaff.status } }).then((result) => {
-      if (!result) { notify(staffStatusRequest.error?.message ?? "Could not update staff access"); setPendingStaff(null); return; }
-      update({ staff: data.staff.map((member) => member.id === result.id ? { ...member, status: result.status === "active" ? "Active" : "Disabled" } : member) });
-      notify(result.status === "active" ? "Staff access restored" : "Staff access disabled");
-      setPendingStaff(null);
-    });
+    void staffStatusRequest
+      .execute({ method: "PATCH", body: { status: pendingStaff.status } })
+      .then((result) => {
+        if (!result) {
+          notify(
+            staffStatusRequest.error?.message ??
+              "Could not update staff access",
+          );
+          setPendingStaff(null);
+          return;
+        }
+        update({
+          staff: data.staff.map((member) =>
+            member.id === result.id
+              ? {
+                  ...member,
+                  status: result.status === "active" ? "Active" : "Disabled",
+                }
+              : member,
+          ),
+        });
+        notify(
+          result.status === "active"
+            ? "Staff access restored"
+            : "Staff access disabled",
+        );
+        setPendingStaff(null);
+      });
   }, [pendingStaff, staffStatusRequest.execute]);
   const [open, setOpen] = useState(false);
   const [name, setName] = useState("");
@@ -4260,7 +5548,16 @@ function StaffPage({
               <IconButton
                 icon={Settings2}
                 label={`Manage ${s.name}`}
-                onClick={() => s.id && s.status !== "Invite pending" ? setPendingStaff({ id: s.id, status: s.status === "Active" ? "disabled" : "active" }) : notify("This invitation is waiting for the staff member to set up their account")}
+                onClick={() =>
+                  s.id && s.status !== "Invite pending"
+                    ? setPendingStaff({
+                        id: s.id,
+                        status: s.status === "Active" ? "disabled" : "active",
+                      })
+                    : notify(
+                        "This invitation is waiting for the staff member to set up their account",
+                      )
+                }
               />
             </div>
           ))}
@@ -4298,8 +5595,17 @@ function StaffPage({
           <form
             onSubmit={async (e) => {
               e.preventDefault();
-              const invitation = await inviteRequest.execute({ method: "POST", body: { name, email } });
-              if (!invitation) { notify(inviteRequest.error?.message ?? "Could not invite this staff member"); return; }
+              const invitation = await inviteRequest.execute({
+                method: "POST",
+                body: { name, email },
+              });
+              if (!invitation) {
+                notify(
+                  inviteRequest.error?.message ??
+                    "Could not invite this staff member",
+                );
+                return;
+              }
               update({
                 staff: [
                   ...staff,
@@ -4320,7 +5626,11 @@ function StaffPage({
               setOpen(false);
               setName("");
               setEmail("");
-              if (!invitation.emailSent && invitation.setupUrl) window.prompt("Email delivery is not configured. Copy this one time account setup link and send it to the staff member:", invitation.setupUrl);
+              if (!invitation.emailSent && invitation.setupUrl)
+                window.prompt(
+                  "Email delivery is not configured. Copy this one time account setup link and send it to the staff member:",
+                  invitation.setupUrl,
+                );
               notify("Staff invitation created");
             }}
             className="space-y-4"
@@ -4337,13 +5647,16 @@ function StaffPage({
               />
             </FormField>
             <p className="rounded-lg bg-[#f5f8f4] p-3 text-xs leading-5 text-[var(--muted)]">
-              The staff member will receive a secure one time account setup link.
+              The staff member will receive a secure one time account setup
+              link.
             </p>
             <div className="flex justify-end gap-2 border-t border-[var(--line)] pt-4">
               <Button variant="outline" onClick={() => setOpen(false)}>
                 Cancel
               </Button>
-              <Button type="submit" disabled={inviteRequest.loading}>{inviteRequest.loading ? "Sending invite…" : "Add team member"}</Button>
+              <Button type="submit" disabled={inviteRequest.loading}>
+                {inviteRequest.loading ? "Sending invite…" : "Add team member"}
+              </Button>
             </div>
           </form>
         </Modal>

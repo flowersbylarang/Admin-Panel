@@ -20,7 +20,7 @@ export interface ExecuteOptions {
   force?: boolean;
 }
 
-const requestCache = new Map<string, unknown>();
+const requestCache = new Map<string, { data: unknown; updatedAt: number }>();
 
 function apiUrl(endpoint: string) {
   const baseUrl = import.meta.env.VITE_API_BASE_URL?.replace(/\/$/, "") ?? "";
@@ -74,12 +74,15 @@ export function useRequest<T>(
       const key = cacheKey(endpoint, requiresAuth);
       const canCache = cache && method === "GET";
 
-      if (canCache && !request.force && requestCache.has(key)) {
-        const cachedData = requestCache.get(key) as T;
+      const cached = canCache && !request.force ? requestCache.get(key) : undefined;
+      if (cached) {
+        const cachedData = cached.data as T;
         setData(cachedData);
         setError(null);
-        setLoading(false);
-        return cachedData;
+        if (Date.now() - cached.updatedAt < 30_000) {
+          setLoading(false);
+          return cachedData;
+        }
       }
 
       controllerRef.current?.abort();
@@ -114,15 +117,15 @@ export function useRequest<T>(
         if (!response.ok) {
           const requestError = toRequestError(payload, response.status);
           setError(requestError);
-          setData(null);
+          if (!cached) setData(null);
           return null;
         }
 
         const responseData = payload && typeof payload === "object" && "data" in payload
           ? payload.data ?? null
           : payload as T | null;
-        if (canCache) requestCache.set(key, responseData);
-        if (method !== "GET") requestCache.delete(key);
+        if (canCache) requestCache.set(key, { data: responseData, updatedAt: Date.now() });
+        if (method !== "GET") requestCache.clear();
         setData(responseData);
         setError(null);
         return responseData;
@@ -134,7 +137,7 @@ export function useRequest<T>(
           code: "NETWORK_ERROR",
         };
         setError(requestError);
-        setData(null);
+        if (!cached) setData(null);
         return null;
       } finally {
         if (!controller.signal.aborted) setLoading(false);
