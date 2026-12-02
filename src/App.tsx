@@ -1879,7 +1879,7 @@ function OrdersPage({
   };
   return (
     <>
-      <PageHeader title="Orders" />
+      <PageHeader title="Orders" subtitle="Manage customer orders." />
       <Card className="overflow-hidden">
         <div className="flex gap-1 overflow-x-auto border-b border-[var(--line)] px-3 pt-2.5 sm:px-5">
           {tabs.map((t) => (
