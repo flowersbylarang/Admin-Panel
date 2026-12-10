@@ -80,6 +80,9 @@ type Order = {
   status: OrderStatus;
   items: string[];
   note: string;
+  requiresCarDelivery?: boolean;
+  estimatedFeeMin?: number | null;
+  estimatedFeeMax?: number | null;
 };
 type Product = {
   id: string;
@@ -137,7 +140,9 @@ type Zone = {
   id: string;
   state: string;
   fee: number | null;
-  towns: { id?: string; name: string; deliverable: boolean; fee?: number }[];
+  carDeliveryFeeMin: number | null;
+  carDeliveryFeeMax: number | null;
+  towns: { id?: string; name: string; deliverable: boolean; fee?: number; carDeliveryFeeMin: number | null; carDeliveryFeeMax: number | null; carDeliveryRangeIsOverride: boolean }[];
 };
 type Announcement = { id: string; message: string; active: boolean };
 type Promotion = {
@@ -169,7 +174,7 @@ type AdminData = {
   promotions: Promotion[];
   categories: string[];
   categoryRecords: { id: string; name: string; active: boolean }[];
-  addons: { id: string; name: string; price: number; active: boolean }[];
+  addons: { id: string; name: string; price: number; active: boolean; requiresCarDelivery: boolean }[];
   settings: {
     phone: string;
     email: string;
@@ -450,12 +455,12 @@ const seed: AdminData = {
   categories: ["Hand-tied", "Garden roses", "Seasonal mix", "Orchids"],
   categoryRecords: [],
   addons: [
-    { id: "a1", name: "Chocolate", price: 6500, active: true },
-    { id: "a2", name: "Teddy bear", price: 12000, active: true },
-    { id: "a3", name: "Wine", price: 18000, active: true },
-    { id: "a4", name: "Hampers", price: 0, active: true },
-    { id: "a5", name: "Cake", price: 0, active: true },
-    { id: "a6", name: "Balloons", price: 0, active: true },
+    { id: "a1", name: "Chocolate", price: 6500, active: true, requiresCarDelivery: false },
+    { id: "a2", name: "Teddy bear", price: 12000, active: true, requiresCarDelivery: false },
+    { id: "a3", name: "Wine", price: 18000, active: true, requiresCarDelivery: false },
+    { id: "a4", name: "Hampers", price: 0, active: true, requiresCarDelivery: false },
+    { id: "a5", name: "Cake", price: 0, active: true, requiresCarDelivery: false },
+    { id: "a6", name: "Balloons", price: 0, active: true, requiresCarDelivery: false },
   ],
   settings: {
     phone: "",
@@ -2163,6 +2168,11 @@ function OrderDetail({
           <p className="mt-2 text-xs text-[var(--muted)]">
             Placed {formatOrderDate(order.created, true)}
           </p>
+          {order.requiresCarDelivery && (
+            <p className="mt-3 rounded-lg bg-[#fff4e8] p-3 text-xs leading-5 text-[#8c5a1d]">
+              Car rider required · {order.estimatedFeeMin != null && order.estimatedFeeMax != null ? `${money(order.estimatedFeeMin)}–${money(order.estimatedFeeMax)} estimate` : "delivery estimate not set"}. Delivery wasn’t collected online; follow up via WhatsApp for the exact amount.
+            </p>
+          )}
         </section>
       </div>
       <div className="mt-5 border-t border-[var(--line)] pt-4">
@@ -3863,21 +3873,24 @@ function AddonManager({
 }) {
   const [name, setName] = useState("");
   const [price, setPrice] = useState("");
+  const [requiresCarDelivery, setRequiresCarDelivery] = useState(false);
   const [pendingAddOn, setPendingAddOn] = useState<{
     id: string;
-    change: { name?: string; price?: number; active?: boolean };
+    change: { name?: string; price?: number; active?: boolean; requiresCarDelivery?: boolean };
   } | null>(null);
   const addOnRequest = useRequest<{
     id: string;
     name: string;
     price: number;
     active: boolean;
+    requiresCarDelivery: boolean;
   }>("/api/admin/add-ons", { immediate: false });
   const updateAddOn = useRequest<{
     id: string;
     name: string;
     price: number;
     active: boolean;
+    requiresCarDelivery: boolean;
   }>(`/api/admin/add-ons/${pendingAddOn?.id ?? "none"}`, { immediate: false });
   useEffect(() => {
     if (!pendingAddOn) return;
@@ -3961,6 +3974,19 @@ function AddonManager({
                 placeholder="Price ₦"
                 className="h-9 min-w-0 flex-1 rounded-lg border border-[#dce4dd] px-2 text-xs sm:w-28 sm:flex-none"
               />
+              <label className="flex shrink-0 items-center gap-2 text-xs font-semibold text-[var(--muted)]">
+                <input
+                  type="checkbox"
+                  checked={a.requiresCarDelivery}
+                  disabled={updateAddOn.loading}
+                  onChange={(event) => setPendingAddOn({
+                    id: a.id,
+                    change: { requiresCarDelivery: event.target.checked },
+                  })}
+                  className="size-4 accent-[#07555a]"
+                />
+                Requires car delivery
+              </label>
               <button
                 type="button"
                 disabled={updateAddOn.loading}
@@ -3975,13 +4001,13 @@ function AddonManager({
           ))}
         </div>
         <form
-          className="mt-4 grid grid-cols-[minmax(0,1fr)_100px_auto] gap-2"
+          className="mt-4 grid gap-2 sm:grid-cols-[minmax(0,1fr)_100px_auto]"
           onSubmit={async (e) => {
             e.preventDefault();
             if (!name.trim()) return;
             const created = await addOnRequest.execute({
               method: "POST",
-              body: { name: name.trim(), price: Number(price) || 0 },
+              body: { name: name.trim(), price: Number(price) || 0, requiresCarDelivery },
             });
             if (!created) {
               notify(
@@ -3994,6 +4020,7 @@ function AddonManager({
             });
             setName("");
             setPrice("");
+            setRequiresCarDelivery(false);
             notify("Add-on created");
           }}
         >
@@ -4010,6 +4037,15 @@ function AddonManager({
             placeholder="Price ₦"
             className="h-10 min-w-0 rounded-lg border border-[#dce4dd] px-2 text-sm"
           />
+          <label className="flex items-center gap-2 text-xs font-semibold text-[var(--muted)] sm:col-span-2">
+            <input
+              type="checkbox"
+              checked={requiresCarDelivery}
+              onChange={(event) => setRequiresCarDelivery(event.target.checked)}
+              className="size-4 accent-[#07555a]"
+            />
+            Requires car delivery
+          </label>
           <Button
             type="submit"
             disabled={addOnRequest.loading || updateAddOn.loading}
@@ -4034,12 +4070,45 @@ function DeliveryPage({
   const [state, setState] = useState("");
   const [fee, setFee] = useState("");
   const [feeDrafts, setFeeDrafts] = useState<Record<string, string>>({});
+  const [stateRangeDrafts, setStateRangeDrafts] = useState<Record<string, { min: string; max: string }>>({});
+  const [areaRangeDrafts, setAreaRangeDrafts] = useState<Record<string, { min: string; max: string; override: boolean }>>({});
+  const [pendingStateRange, setPendingStateRange] = useState<{ state: string; min: number | null; max: number | null } | null>(null);
   const [pending, setPending] = useState<{
     id: string;
-    change: { fee?: number; deliverable?: boolean };
+    change: { fee?: number; deliverable?: boolean; carDeliveryFeeMin?: number; carDeliveryFeeMax?: number; useStateCarDeliveryRange?: boolean };
   } | null>(null);
+  const saveStateCarRange = useRequest<{ state: string; carDeliveryFeeMin: number | null; carDeliveryFeeMax: number | null }>(
+    `/api/admin/delivery-areas/state/${encodeURIComponent(pendingStateRange?.state ?? "none")}/car-delivery-range`,
+    { immediate: false },
+  );
+  useEffect(() => {
+    if (!pendingStateRange) return;
+    void saveStateCarRange.execute({
+      method: "PATCH",
+      body: pendingStateRange.min == null || pendingStateRange.max == null
+        ? { clearCarDeliveryRange: true }
+        : { carDeliveryFeeMin: pendingStateRange.min, carDeliveryFeeMax: pendingStateRange.max },
+    }).then((result) => {
+      if (!result) {
+        notify(saveStateCarRange.error?.message ?? "Could not save the statewide estimate");
+        return;
+      }
+      update({ zones: data.zones.map((zone) => zone.state !== result.state ? zone : {
+        ...zone,
+        carDeliveryFeeMin: result.carDeliveryFeeMin,
+        carDeliveryFeeMax: result.carDeliveryFeeMax,
+      }) });
+      setStateRangeDrafts((current) => ({
+        ...current,
+        [result.state]: { min: result.carDeliveryFeeMin == null ? "" : String(result.carDeliveryFeeMin), max: result.carDeliveryFeeMax == null ? "" : String(result.carDeliveryFeeMax) },
+      }));
+      notify("Statewide car delivery estimate saved");
+    }).finally(() => setPendingStateRange(null));
+  }, [pendingStateRange, saveStateCarRange.execute]);
   const addState = useRequest<{
     state: string;
+    carDeliveryFeeMin: number | null;
+    carDeliveryFeeMax: number | null;
     areas: {
       id: string;
       city: string;
@@ -4047,6 +4116,9 @@ function DeliveryPage({
       name: string;
       fee: number;
       deliverable: boolean;
+      carDeliveryFeeMin: number | null;
+      carDeliveryFeeMax: number | null;
+      carDeliveryRangeIsOverride: boolean;
     }[];
   }>("/api/admin/delivery-areas/state", { immediate: false });
   const saveArea = useRequest<{
@@ -4056,6 +4128,9 @@ function DeliveryPage({
     name: string;
     fee: number;
     deliverable: boolean;
+    carDeliveryFeeMin: number | null;
+    carDeliveryFeeMax: number | null;
+    carDeliveryRangeIsOverride: boolean;
   }>(`/api/admin/delivery-areas/${pending?.id ?? "none"}`, {
     immediate: false,
   });
@@ -4083,6 +4158,9 @@ function DeliveryPage({
                           ...town,
                           fee: result.fee,
                           deliverable: result.deliverable,
+                          carDeliveryFeeMin: result.carDeliveryFeeMin,
+                          carDeliveryFeeMax: result.carDeliveryFeeMax,
+                          carDeliveryRangeIsOverride: result.carDeliveryRangeIsOverride,
                         }
                       : town,
                   ),
@@ -4118,16 +4196,19 @@ function DeliveryPage({
       name: area.name,
       deliverable: area.deliverable,
       fee: area.fee,
+      carDeliveryFeeMin: area.carDeliveryFeeMin,
+      carDeliveryFeeMax: area.carDeliveryFeeMax,
+      carDeliveryRangeIsOverride: area.carDeliveryRangeIsOverride,
     }));
     const existing = data.zones.find((zone) => zone.state === result.state);
     update({
       zones: existing
         ? data.zones.map((zone) =>
-            zone.state === result.state ? { ...zone, towns } : zone,
+            zone.state === result.state ? { ...zone, carDeliveryFeeMin: result.carDeliveryFeeMin, carDeliveryFeeMax: result.carDeliveryFeeMax, towns } : zone,
           )
         : [
             ...data.zones,
-            { id: result.state, state: result.state, fee: null, towns },
+            { id: result.state, state: result.state, fee: null, carDeliveryFeeMin: result.carDeliveryFeeMin, carDeliveryFeeMax: result.carDeliveryFeeMax, towns },
           ],
     });
     setState("");
@@ -4143,6 +4224,42 @@ function DeliveryPage({
     }
     if (nextFee === (area.fee ?? 0)) return;
     setPending({ id: area.id, change: { fee: nextFee } });
+  };
+  const saveStateRange = (zone: Zone) => {
+    const range = stateRangeDrafts[zone.state] ?? {
+      min: zone.carDeliveryFeeMin == null ? "" : String(zone.carDeliveryFeeMin),
+      max: zone.carDeliveryFeeMax == null ? "" : String(zone.carDeliveryFeeMax),
+    };
+    if (!range.min && !range.max) {
+      setPendingStateRange({ state: zone.state, min: null, max: null });
+      return;
+    }
+    const min = Number(range.min);
+    const max = Number(range.max);
+    if (!range.min || !range.max || !Number.isFinite(min) || !Number.isFinite(max) || min < 0 || max < min) {
+      notify("Enter a valid minimum and maximum for the estimate");
+      return;
+    }
+    setPendingStateRange({ state: zone.state, min, max });
+  };
+  const saveAreaRange = (area: Zone["towns"][number]) => {
+    if (!area.id) return;
+    const range = areaRangeDrafts[area.id] ?? {
+      min: area.carDeliveryFeeMin == null ? "" : String(area.carDeliveryFeeMin),
+      max: area.carDeliveryFeeMax == null ? "" : String(area.carDeliveryFeeMax),
+      override: area.carDeliveryRangeIsOverride,
+    };
+    if (!range.override) {
+      setPending({ id: area.id, change: { useStateCarDeliveryRange: true } });
+      return;
+    }
+    const min = Number(range.min);
+    const max = Number(range.max);
+    if (!range.min || !range.max || !Number.isFinite(min) || !Number.isFinite(max) || min < 0 || max < min) {
+      notify("Enter a valid town-level minimum and maximum estimate");
+      return;
+    }
+    setPending({ id: area.id, change: { carDeliveryFeeMin: min, carDeliveryFeeMax: max } });
   };
   const remove = (areaId: string) =>
     setPending({ id: areaId, change: { deliverable: false } });
@@ -4236,11 +4353,28 @@ function DeliveryPage({
               </summary>
               <div className="delivery-state-panel border-t border-[#edf1ed]">
                 <div className="delivery-state-panel-inner">
-                  {zone.towns.map((area) => (
-                    <div
-                      key={area.id ?? area.name}
-                      className="flex flex-wrap items-center gap-3 border-b border-[#edf1ed] p-3 last:border-b-0 sm:px-5"
-                    >
+                  <section className="border-b border-[#e4ebe5] bg-[#f8faf7] p-4 sm:px-5">
+                    <h3 className="text-sm font-bold">Statewide car delivery estimate</h3>
+                    <p className="mt-1 text-xs leading-5 text-[var(--muted)]">This range applies to every town unless a town has its own override. Leave both blank to clear it.</p>
+                    <div className="mt-3 flex flex-wrap items-end gap-2">
+                      <label className="text-xs font-semibold text-[var(--muted)]">Minimum (₦)
+                        <input type="number" min="0" step="1" value={stateRangeDrafts[zone.state]?.min ?? (zone.carDeliveryFeeMin == null ? "" : String(zone.carDeliveryFeeMin))} onChange={(event) => setStateRangeDrafts((current) => ({ ...current, [zone.state]: { min: event.target.value, max: current[zone.state]?.max ?? (zone.carDeliveryFeeMax == null ? "" : String(zone.carDeliveryFeeMax)) } }))} className="mt-1 block h-10 w-32 rounded-lg border border-[#dce4dd] bg-white px-2 text-sm" />
+                      </label>
+                      <label className="text-xs font-semibold text-[var(--muted)]">Maximum (₦)
+                        <input type="number" min="0" step="1" value={stateRangeDrafts[zone.state]?.max ?? (zone.carDeliveryFeeMax == null ? "" : String(zone.carDeliveryFeeMax))} onChange={(event) => setStateRangeDrafts((current) => ({ ...current, [zone.state]: { min: current[zone.state]?.min ?? (zone.carDeliveryFeeMin == null ? "" : String(zone.carDeliveryFeeMin)), max: event.target.value } }))} className="mt-1 block h-10 w-32 rounded-lg border border-[#dce4dd] bg-white px-2 text-sm" />
+                      </label>
+                      <Button type="button" variant="outline" disabled={saveStateCarRange.loading} onClick={() => saveStateRange(zone)}>{saveStateCarRange.loading && pendingStateRange?.state === zone.state ? "Saving…" : "Save state range"}</Button>
+                    </div>
+                  </section>
+                  {zone.towns.map((area) => {
+                    const areaRange = areaRangeDrafts[area.id ?? ""] ?? {
+                      min: area.carDeliveryFeeMin == null ? "" : String(area.carDeliveryFeeMin),
+                      max: area.carDeliveryFeeMax == null ? "" : String(area.carDeliveryFeeMax),
+                      override: area.carDeliveryRangeIsOverride,
+                    };
+                    return (
+                    <div key={area.id ?? area.name} className="border-b border-[#edf1ed] last:border-b-0">
+                    <div className="flex flex-wrap items-center gap-3 p-3 sm:px-5">
                       <div className="min-w-0 flex-1">
                         <p className="font-semibold">{area.name}</p>
                         <p className="text-xs text-[var(--muted)]">
@@ -4314,7 +4448,26 @@ function DeliveryPage({
                         </button>
                       )}
                     </div>
-                  ))}
+                    <div className="flex flex-wrap items-center gap-3 bg-[#fbfcfa] px-3 pb-3 sm:px-5">
+                      <label className="flex items-center gap-2 text-xs font-semibold">
+                        <input type="checkbox" checked={areaRange.override} disabled={!area.id || saveArea.loading} onChange={(event) => setAreaRangeDrafts((current) => ({ ...current, [area.id ?? ""]: { override: event.target.checked, min: event.target.checked ? current[area.id ?? ""]?.min ?? (zone.carDeliveryFeeMin == null ? "" : String(zone.carDeliveryFeeMin)) : "", max: event.target.checked ? current[area.id ?? ""]?.max ?? (zone.carDeliveryFeeMax == null ? "" : String(zone.carDeliveryFeeMax)) : "" } }))} className="size-4 accent-[#07555a]" />
+                        Override state estimate
+                      </label>
+                      {areaRange.override ? (
+                        <>
+                          <input aria-label={`${area.name} car delivery minimum`} type="number" min="0" step="1" value={areaRange.min} onChange={(event) => area.id && setAreaRangeDrafts((current) => ({ ...current, [area.id!]: { ...areaRange, min: event.target.value } }))} placeholder="Min ₦" className="h-9 w-24 rounded-lg border border-[#dce4dd] px-2 text-xs" />
+                          <input aria-label={`${area.name} car delivery maximum`} type="number" min="0" step="1" value={areaRange.max} onChange={(event) => area.id && setAreaRangeDrafts((current) => ({ ...current, [area.id!]: { ...areaRange, max: event.target.value } }))} placeholder="Max ₦" className="h-9 w-24 rounded-lg border border-[#dce4dd] px-2 text-xs" />
+                        </>
+                      ) : (
+                        <span className="text-xs text-[var(--muted)]">Uses state range{zone.carDeliveryFeeMin != null && zone.carDeliveryFeeMax != null ? ` · ${money(zone.carDeliveryFeeMin)}–${money(zone.carDeliveryFeeMax)}` : " · not set"}</span>
+                      )}
+                      <Button type="button" variant="outline" disabled={!area.id || saveArea.loading || (!areaRange.override && !area.carDeliveryRangeIsOverride) || (areaRange.override && (!areaRange.min || !areaRange.max))} onClick={() => saveAreaRange(area)}>
+                        {saveArea.loading && pending?.id === area.id ? "Saving…" : areaRange.override ? "Save estimate" : "Use state range"}
+                      </Button>
+                    </div>
+                    </div>
+                    );
+                  })}
                 </div>
               </div>
             </details>
