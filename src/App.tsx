@@ -3167,6 +3167,14 @@ function ProductEditor({
     ? {
         ...product,
         images: product.images ?? (product.image ? [product.image] : []),
+        sizes: ["Small", "Medium", "Large", "XL"].map(
+          (name) =>
+            product.sizes.find((size) => size.name === name) ?? {
+              name,
+              price: 0,
+              inStock: true,
+            },
+        ),
       }
     : {
         id: `p-${Date.now()}`,
@@ -3211,6 +3219,11 @@ function ProductEditor({
       notify("Select at least one occasion for this flower");
       return;
     }
+    const pricedSizes = form.sizes.filter((size) => size.price > 0);
+    if (!pricedSizes.length) {
+      notify("Add a price for at least one size before saving this product");
+      return;
+    }
     const cover = form.images?.[0] || form.image;
     const payload = {
       name: form.name,
@@ -3223,7 +3236,7 @@ function ProductEditor({
         alt: form.name,
         position,
       })),
-      sizes: form.sizes.map((size, position) => ({ ...size, position })),
+      sizes: pricedSizes.map((size, position) => ({ ...size, position })),
       addOnIds: form.addOnIds ?? [],
       status: form.status === "Published" ? "published" : "draft",
     };
@@ -3242,6 +3255,7 @@ function ProductEditor({
       id: result.id ?? result._id ?? form.id,
       categoryId,
       image: cover,
+      sizes: pricedSizes,
     };
     const products = product
       ? data.products.map((item) => (item.id === product.id ? saved : item))
@@ -3554,7 +3568,7 @@ function ProductEditor({
           <Card className="p-4 sm:p-5">
             <h2 className="font-bold">Size, price and availability</h2>
             <p className="mt-1 text-xs text-[var(--muted)]">
-              Set a separate price and stock status for each size.
+              Add a price for each size you offer. Leave other sizes blank; at least one size is required.
             </p>
             <div className="mt-4 space-y-2">
               {form.sizes.map((s) => (
@@ -5362,7 +5376,7 @@ function WebsitePage({
             <TextArea
               value={form.faqs}
               onChange={(v) => setForm((s) => ({ ...s, faqs: v }))}
-              placeholder="Do you deliver same day? — Same-day delivery is available 9am–7pm."
+              placeholder="What are your delivery hours? — 9am–5pm Monday–Saturday, 12pm–5pm Sunday."
               rows={6}
             />
           </Card>
@@ -5399,8 +5413,8 @@ function WebsitePage({
             </div>
             <p className="mt-2 text-sm leading-6 text-[var(--muted)]">
               Delivery is available in states and areas enabled by the team,
-              with fees set per location. Same-day delivery is available during
-              shop hours, 9am–7pm. Shop pickup is available.
+              with fees set per location. Deliveries run 9am–5pm Monday–Saturday
+              and 12pm–5pm Sunday. Orders can be placed at any time. Shop pickup is available.
             </p>
             <Link
               to="/delivery"
@@ -5456,6 +5470,7 @@ function StaffPage({
     id: string;
     status: "active" | "disabled";
   } | null>(null);
+  const [confirmDisable, setConfirmDisable] = useState<StaffMember | null>(null);
   const staffStatusRequest = useRequest<{
     id: string;
     name: string;
@@ -5548,16 +5563,14 @@ function StaffPage({
               <IconButton
                 icon={Settings2}
                 label={`Manage ${s.name}`}
-                onClick={() =>
-                  s.id && s.status !== "Invite pending"
-                    ? setPendingStaff({
-                        id: s.id,
-                        status: s.status === "Active" ? "disabled" : "active",
-                      })
-                    : notify(
-                        "This invitation is waiting for the staff member to set up their account",
-                      )
-                }
+                onClick={() => {
+                  if (!s.id || s.status === "Invite pending") {
+                    notify("This invitation is waiting for the staff member to set up their account");
+                    return;
+                  }
+                  if (s.status === "Active") setConfirmDisable(s);
+                  else setPendingStaff({ id: s.id, status: "active" });
+                }}
               />
             </div>
           ))}
@@ -5590,6 +5603,25 @@ function StaffPage({
           })}
         </div>
       </Card>
+      {confirmDisable && (
+        <Modal title="Revoke staff access?" onClose={() => setConfirmDisable(null)}>
+          <p className="text-sm leading-6 text-[var(--muted)]">
+            {confirmDisable.name} will lose access to the staff workspace. You can restore access later.
+          </p>
+          <div className="mt-5 flex justify-end gap-2">
+            <Button variant="outline" onClick={() => setConfirmDisable(null)}>Cancel</Button>
+            <Button
+              className="bg-[#a3405d] text-white hover:bg-[#8e3550]"
+              onClick={() => {
+                if (confirmDisable.id) setPendingStaff({ id: confirmDisable.id, status: "disabled" });
+                setConfirmDisable(null);
+              }}
+            >
+              Revoke access
+            </Button>
+          </div>
+        </Modal>
+      )}
       {open && (
         <Modal title="Add staff member" onClose={() => setOpen(false)}>
           <form
