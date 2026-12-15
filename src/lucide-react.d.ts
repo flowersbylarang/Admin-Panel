@@ -19,6 +19,7 @@ declare module "lucide-react" {
   export const MessageCircle: IconComponent;
   export const Package: IconComponent;
   export const PackageCheck: IconComponent;
+  export const Power: IconComponent;
   export const Pencil: IconComponent;
   export const Phone: IconComponent;
   export const Plus: IconComponent;

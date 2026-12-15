@@ -24,6 +24,7 @@ import {
   Home,
   ImagePlus,
   Inbox,
+  Power,
   LayoutDashboard,
   Menu,
   MessageCircle,
@@ -39,7 +40,6 @@ import {
   Users,
   WalletCards,
   X,
-  RotateCcw,
   Tag,
   Star,
 } from "lucide-react";
@@ -694,7 +694,7 @@ function App() {
               title="Sign out"
               aria-label="Sign out"
             >
-              <RotateCcw size={15} />
+              <Power size={15} />
             </button>
           </div>
         </div>
@@ -2244,7 +2244,7 @@ function RequestsPage({
 }) {
   const [query, setQuery] = useState("");
   const [selected, setSelected] = useState<BouquetRequest | null>(null);
-  const quoteRequest = useRequest<{ emailSent: boolean; quoteUrl?: string }>(
+  const quoteRequest = useRequest<{ emailSent: boolean; quoteUrl?: string; whatsappUrl?: string }>(
     `/api/admin/custom-requests/${selected?.id ?? "none"}/quote`,
     { immediate: false },
   );
@@ -2286,6 +2286,7 @@ function RequestsPage({
           "Email delivery is not configured. Copy this secure quote link and send it to the customer:",
           result.quoteUrl,
         );
+      if (result.whatsappUrl) window.location.assign(result.whatsappUrl);
     } else {
       const apiStatus =
         status === "Reviewing"
