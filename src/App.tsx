@@ -106,6 +106,7 @@ type BouquetRequest = {
   email: string;
   city: string;
   area: string;
+  fulfillment?: "Delivery" | "Pickup";
   date: string;
   flowers: string[];
   notes: string;
@@ -116,6 +117,7 @@ type BouquetRequest = {
     | "Paid / Order created"
     | "Closed";
   quote: number;
+  deliveryFee?: number | null;
 };
 type Enquiry = {
   id: string;
@@ -1404,17 +1406,20 @@ function TextInput({
   placeholder = "",
   type = "text",
   required = false,
+  min,
 }: {
   value: string;
   onChange: (v: string) => void;
   placeholder?: string;
   type?: string;
   required?: boolean;
+  min?: number;
 }) {
   return (
     <input
       type={type}
       required={required}
+      min={min}
       value={value}
       onChange={(e) => onChange(e.target.value)}
       placeholder={placeholder}
@@ -2261,7 +2266,10 @@ function RequestsPage({
     id: string,
     status: BouquetRequest["status"],
     quote?: number,
+    deliveryFee?: number,
   ) => {
+    let emailSent = false;
+    let whatsappUrl: string | undefined;
     if (status === "Paid / Order created") {
       notify(
         "The paid status is updated automatically after Paystack confirms payment",
@@ -2273,20 +2281,25 @@ function RequestsPage({
         notify("Enter a quote amount greater than zero");
         return;
       }
+      if (deliveryFee == null || !Number.isFinite(deliveryFee) || deliveryFee < 0) {
+        notify("Enter a valid delivery fee (use 0 for pickup)");
+        return;
+      }
       const result = await quoteRequest.execute({
         method: "POST",
-        body: { bouquetAmount: quote },
+        body: { bouquetAmount: quote, deliveryFee },
       });
       if (!result) {
         notify(quoteRequest.error?.message ?? "Could not issue the quote");
         return;
       }
+      emailSent = result.emailSent;
+      whatsappUrl = result.whatsappUrl;
       if (!result.emailSent && result.quoteUrl)
         window.prompt(
           "Email delivery is not configured. Copy this secure quote link and send it to the customer:",
           result.quoteUrl,
         );
-      if (result.whatsappUrl) window.location.assign(result.whatsappUrl);
     } else {
       const apiStatus =
         status === "Reviewing"
@@ -2305,17 +2318,18 @@ function RequestsPage({
     }
     update({
       requests: data.requests.map((r) =>
-        r.id === id ? { ...r, status, quote: quote ?? r.quote } : r,
+        r.id === id ? { ...r, status, quote: quote ?? r.quote, deliveryFee: deliveryFee ?? r.deliveryFee } : r,
       ),
     });
     setSelected((s) =>
-      s?.id === id ? { ...s, status, quote: quote ?? s.quote } : s,
+      s?.id === id ? { ...s, status, quote: quote ?? s.quote, deliveryFee: deliveryFee ?? s.deliveryFee } : s,
     );
-    notify(
-      status === "Quote sent"
-        ? "Quote issued. The customer will receive a secure link."
-        : `Request moved to ${status.toLowerCase()}`,
-    );
+    if (status === "Quote sent") {
+      notify(emailSent ? "Email sent" : "Quote issued, but the email could not be sent");
+      if (whatsappUrl) window.setTimeout(() => window.location.assign(whatsappUrl), 1100);
+    } else {
+      notify(`Request moved to ${status.toLowerCase()}`);
+    }
   };
   return (
     <>
@@ -2464,6 +2478,7 @@ function RequestsPage({
           onClose={() => setSelected(null)}
           onMove={move}
           notify={notify}
+          quoteLoading={quoteRequest.loading}
         />
       )}
     </>
@@ -2474,6 +2489,7 @@ function RequestDetail({
   onClose,
   onMove,
   notify,
+  quoteLoading,
 }: {
   request: BouquetRequest;
   onClose: () => void;
@@ -2481,11 +2497,20 @@ function RequestDetail({
     id: string,
     status: BouquetRequest["status"],
     quote?: number,
+    deliveryFee?: number,
   ) => void;
   notify: (m: string) => void;
+  quoteLoading: boolean;
 }) {
   const [quote, setQuote] = useState(
     request.quote ? String(request.quote) : "",
+  );
+  const [deliveryFee, setDeliveryFee] = useState(
+    request.deliveryFee != null
+      ? String(request.deliveryFee)
+      : request.fulfillment === "Pickup"
+        ? "0"
+        : "",
   );
   return (
     <Modal title={`Custom request · ${request.id}`} onClose={onClose} wide>
@@ -2528,26 +2553,40 @@ function RequestDetail({
         </div>
         <p className="mt-3 text-sm leading-6">{request.notes}</p>
       </div>
-      <div className="mt-5 grid gap-3 sm:grid-cols-[1fr_auto]">
+      <div className="mt-5 grid gap-3 sm:grid-cols-2">
         <FormField label="Quote amount">
           <TextInput
             type="number"
             value={quote}
             onChange={setQuote}
             placeholder="Enter the amount in naira"
+            required
+            min={0.01}
+          />
+        </FormField>
+        <FormField label="Delivery fee">
+          <TextInput
+            type="number"
+            value={deliveryFee}
+            onChange={setDeliveryFee}
+            placeholder={request.fulfillment === "Pickup" ? "0 for pickup" : "Enter the amount in naira"}
+            required
+            min={0}
           />
         </FormField>
         <Button
-          className="self-end"
+          className="self-end sm:col-span-2 sm:justify-self-end"
+          disabled={quoteLoading}
           onClick={() => {
-            if (!quote || Number(quote) <= 0) {
-              notify("Enter a quote amount greater than zero");
+            if (!quote || Number(quote) <= 0 || deliveryFee.trim() === "" || !Number.isFinite(Number(deliveryFee)) || Number(deliveryFee) < 0) {
+              notify("Enter a quote amount and a valid delivery fee (use 0 for pickup)");
               return;
             }
-            onMove(request.id, "Quote sent", Number(quote));
+            onMove(request.id, "Quote sent", Number(quote), Number(deliveryFee));
           }}
         >
-          Record quote sent <ArrowRight size={15} />
+          {quoteLoading ? "Sending quote…" : "Record quote sent"}
+          {!quoteLoading && <ArrowRight size={15} />}
         </Button>
       </div>
       <p className="mt-2 text-xs text-[var(--muted)]">
@@ -2568,13 +2607,13 @@ function RequestDetail({
           ).map((s) => (
             <button
               key={s}
+              disabled={quoteLoading && s === "Quote sent"}
               onClick={() =>
                 onMove(
                   request.id,
                   s,
-                  s === "Quote sent"
-                    ? Number(quote) || request.quote
-                    : undefined,
+                  s === "Quote sent" ? Number(quote) || request.quote : undefined,
+                  s === "Quote sent" && deliveryFee.trim() !== "" ? Number(deliveryFee) : undefined,
                 )
               }
               className={`min-h-9 rounded-lg border px-3 text-xs font-bold ${request.status === s ? "border-[var(--teal)] bg-[#eaf2ec] text-[var(--teal)]" : "border-[var(--line)] text-[#586962]"}`}
